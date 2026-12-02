@@ -497,13 +497,6 @@ body.mlcv-resources-on .moaclab-cad-library {
   display: none !important;
 }
 
-// Discourse caps #main-outlet at 1110px; the resources page sets its own
-// width (the theme's 1136px grid plus 20px sides, see .mlcv-res)
-body.mlcv-resources-on #main-outlet {
-  width: 100%;
-  max-width: none;
-}
-
 .mlcv-res {
   --mlcv-res-ink: var(--ig-ink, var(--primary));
   --mlcv-res-muted: var(--ig-muted, var(--primary-medium));
