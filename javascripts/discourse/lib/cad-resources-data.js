@@ -148,7 +148,9 @@ export function textTileColor(id) {
 // model list does not know the topic: a [moaclab-3d …] shortcode (kept as
 // text in the cooked HTML; the component renders it on the client) or a CAD
 // attachment. Both become a /viewer URL the viewer route accepts.
-const VIEWABLE = /^(step|stp|igs|iges|dxf|dwg|glb|gltf|stl|obj)$/;
+// Same list as VIEWABLE_RE in cad-formats.js (kept literal so this module has
+// no imports and runs under node --test; test/cad-formats.test.mjs checks they match).
+export const VIEWABLE = /^(step|stp|igs|iges|dxf|dwg|glb|gltf|stl|obj|fbx|ply|3mf|usdz|dae|3ds|3dm|ifc|vox|gcode|gco|g|nc|tap)$/;
 const SHORTCODE = /\[moaclab-3d\s+([^\]]+)\]/g;
 
 function decodeHtml(text) {

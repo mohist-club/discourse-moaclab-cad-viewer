@@ -1,5 +1,6 @@
 import icons from "./cad-workbench-icons";
 import { Box3, Vector3, Color, EdgesGeometry, LineSegments, LineBasicMaterial, GridHelper } from "./cad-workbench-geometry";
+import { ACCEPT, EXTRA_EXTENSIONS, FORMAT_SUMMARY, fileExtension, gltfHasAnimations, installAnimationBar, loadFormats, loadWithFormats, sourceUnitFor } from "./cad-formats";
 
 export function safeTopicUrl(value, origin) {
   try {
@@ -43,6 +44,7 @@ export default function installCadWorkbench(viewer, options = {}) {
   let originalBounds = null;
   let failed = false;
   let lastDistance = null;
+  let stopAnimation = () => {};
   let scaleAtFit = 1;
   const originals = new Map();
   const edges = new Map();
@@ -77,6 +79,7 @@ export default function installCadWorkbench(viewer, options = {}) {
   openLabel?.querySelector("svg")?.remove();
   if (openLabel) { const icon = element("span"); icon.innerHTML = icons.FolderOpen; openLabel.prepend(icon); }
   q("[data-file]")?.setAttribute("aria-label", t("chooseAnotherFile", "Choose another file"));
+  q("[data-file]")?.setAttribute("accept", ACCEPT);
   const topicLink = element("a", "mlcv-wb-topic");
   topicLink.innerHTML = icons.MessageSquare;
   topicLink.append(element("span", "", t("viewTopic", "Topic")));
@@ -269,7 +272,15 @@ export default function installCadWorkbench(viewer, options = {}) {
   wrap("renderColorEditor",function(){old.renderColorEditor.call(this);const editor=q("[data-color-editor]");if(!editor||!this.selectedMesh){return;}const restore=button("RotateCcw",t("restoreColor","Restore original color"),()=>{delete this.selectedMesh.userData.wbColor;delete this.selectedMesh.userData.mlcvColorCode;updateMaterial();this.renderColorEditor();},"mlcv-wb-reset");restore.append(element("span","",t("restoreColor","Restore original color")));editor.append(restore);});
   wrap("renderTree",function(){old.renderTree.call(this);const list=q("[data-tree-list]");if(!list){return;}const actions=element("div","mlcv-wb-part-actions");const all=button(null,t("showAll","Show all"),()=>{this.meshes.forEach(mesh=>{mesh.visible=true;});this.renderTree();});all.textContent=t("showAll","Show all");const isolate=button(null,t("isolate","Isolate selected"),()=>{this.meshes.forEach(mesh=>{mesh.visible=mesh===this.selectedMesh;});this.clearMeasure();this.renderTree();});isolate.textContent=t("isolate","Isolate selected");isolate.disabled=!this.selectedMesh;actions.append(all,isolate);list.append(actions);});
   wrap("selectMesh",function(...args){const result=old.selectMesh.apply(this,args);const isolate=q(".mlcv-wb-part-actions button:last-child");if(isolate){isolate.disabled=!this.selectedMesh;}return result;});
-  wrap("clearModel",function(...args){cleanupEdges();originals.clear();originalBounds=null;return old.clearModel.apply(this,args);});
+  // Toolpaths (G-code) and point clouds have no meshes; the runtime would
+  // reject them as empty geometry.
+  wrap("modelHealth",function(group,...args){
+    if(!group?.userData?.mlcvLinesOnly){return old.modelHealth.call(this,group,...args);}
+    const extent=new Box3().setFromObject(group).getSize(new Vector3());
+    const max=Math.max(extent.x,extent.y,extent.z);
+    return {ok:Number.isFinite(max)&&max>1e-6,thin:false,view:"iso"};
+  });
+  wrap("clearModel",function(...args){stopAnimation();stopAnimation=()=>{};cleanupEdges();originals.clear();originalBounds=null;return old.clearModel.apply(this,args);});
   wrap("setModel",function(...args){
     this.sectionEnabled=false;this.explodeValue=0;neutral=false;
     const result=old.setModel.apply(this,args);captureOriginals();
@@ -297,16 +308,36 @@ export default function installCadWorkbench(viewer, options = {}) {
   wrap("loadFile",async function(nextFile){
     const remote=options.isRemote?.();
     file=nextFile;failed=false;
-    sourceUnit=/\.(step|stp|igs|iges)$/i.test(file.name)?"mm":/\.(glb|gltf)$/i.test(file.name)?"m":"unknown";
+    const ext=fileExtension(file.name);
+    sourceUnit=sourceUnitFor(ext);
     unit=sourceUnit==="unknown"?"unknown":"mm";lastDistance=null;
     title.textContent=file.name.replace(/\.[^.]+$/,"");crumbTitle.textContent=title.textContent;
     originalFileLabel.textContent=file.name;
     meta.textContent=`${file.name.split(".").pop().toUpperCase()} · ${(file.size/1048576).toFixed(2)} MB`;
     topicLink.hidden=true;foot.textContent=remote?t("localRendering","Rendered locally"):t("localNotUploaded","Local file · not uploaded");
     if(remote){const context=options.context?.();const url=safeTopicUrl(context?.topic_url,location.origin);if(url){topicLink.href=url;topicLink.hidden=false;}if(context?.title){title.textContent=context.title;crumbTitle.textContent=context.title;}if(context?.username){meta.textContent=`${context.username} · ${meta.textContent}`;}}
-    await old.loadFile.call(this,nextFile);
+    stopAnimation();stopAnimation=()=>{};
+    // Formats the runtime cannot read, and GLB / glTF with animation clips
+    // (the runtime drops clips), go through the on-demand format loaders.
+    let viaFormats=EXTRA_EXTENSIONS.includes(ext);
+    let buffer=null;
+    if(!viaFormats&&(ext==="glb"||ext==="gltf")&&options.formatAssets?.formatsScriptUrl){
+      buffer=await nextFile.arrayBuffer();viaFormats=gltfHasAnimations(buffer,ext);
+    }
+    if(viaFormats){
+      if(!options.formatAssets?.formatsScriptUrl){this.setStatus(`${this.text.error} · ${t("formatUnavailable","This format needs the format loader assets")}`,true);}
+      else{
+        const result=await loadWithFormats(this,nextFile,ext,buffer||await nextFile.arrayBuffer(),options.formatAssets);
+        if(result&&!this.disposed){
+          if(result.unit&&result.unit!=="unknown"){sourceUnit=result.unit;unit=result.unit==="m"?"mm":result.unit;}
+          if(result.animations?.length){const formats=await loadFormats(options.formatAssets);stopAnimation=installAnimationBar(this,formats,result.object,result.animations,t);}
+        }
+      }
+    }else{
+      await old.loadFile.call(this,nextFile);
+    }
     if(this.disposed){return;}
-    if(!failed&&(this.meshes.length||this.dxfLayer?.querySelector("svg"))){options.onFile?.(nextFile,remote);captureOriginals();if(!inspector.hidden){this.openPanel(activePanel);}}
+    if(!failed&&(this.meshes.length||this.dxfLayer?.querySelector("svg")||this.group?.userData.mlcvLinesOnly)){options.onFile?.(nextFile,remote);captureOriginals();if(!inspector.hidden){this.openPanel(activePanel);}}
     else {options.onFileError?.();}
   });
   wrap("pickMeasure",function(event){
@@ -329,9 +360,9 @@ export default function installCadWorkbench(viewer, options = {}) {
   });
   const onControls=()=>{const distance=viewer.camera.position.distanceTo(viewer.controls.target);const value=distance>0?Math.round(scaleAtFit/distance*100):100;if(zoomText.textContent!==`${value}%`){zoomText.textContent=`${value}%`;}};
   viewer.controls.addEventListener("change",onControls);
-  wrap("dispose",function(...args){abort.abort();localTimers.forEach(cancelAnimationFrame);this.controls.removeEventListener("change",onControls);grid.removeFromParent();grid.geometry.dispose();[].concat(grid.material).forEach(mat=>mat.dispose());cleanupEdges();return old.dispose.apply(this,args);});
+  wrap("dispose",function(...args){stopAnimation();abort.abort();localTimers.forEach(cancelAnimationFrame);this.controls.removeEventListener("change",onControls);grid.removeFromParent();grid.geometry.dispose();[].concat(grid.material).forEach(mat=>mat.dispose());cleanupEdges();return old.dispose.apply(this,args);});
   captureOriginals();viewer.applyCanvasTheme();
-  title.textContent=t("localPreview","Local preview");crumbTitle.textContent=title.textContent;meta.textContent="STEP · IGES · DXF · DWG · GLB · GLTF · STL · OBJ";
+  title.textContent=t("localPreview","Local preview");crumbTitle.textContent=title.textContent;meta.textContent=FORMAT_SUMMARY;
   originalFileLabel.textContent=t("demo","Assembly demo");
   if(!options.embedded&&window.innerWidth>900){viewer.openPanel("style");}else{togglePanel(false);}
   defer(()=>{viewer.resize();viewer.fit();});

@@ -4,9 +4,15 @@
   "license_url": "https://github.com/mohist-club/discourse-moaclab-cad-viewer/blob/main/LICENSE",
   "about_url": "https://github.com/mohist-club/discourse-moaclab-cad-viewer",
   "authors": "Moaclab",
-  "theme_version": "0.9.2",
+  "theme_version": "0.10.0",
   "minimum_discourse_version": "3.3.0",
-  "assets": {},
+  "assets": {
+    "cad_formats": "assets/cad-formats.js",
+    "cad_formats_ifc": "assets/cad-formats-ifc.js",
+    "rhino3dm_js": "assets/rhino3dm.js",
+    "rhino3dm_wasm": "assets/rhino3dm.wasm",
+    "web_ifc_wasm": "assets/web-ifc.wasm"
+  },
   "color_schemes": {},
   "modifiers": {
     "svg_icons": [

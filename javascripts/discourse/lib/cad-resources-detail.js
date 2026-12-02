@@ -14,7 +14,9 @@ import { rememberPreview } from "./cad-library-navigation";
 import { el, icon } from "./cad-resources-dom";
 import { fileExtension, postModels, textTileColor } from "./cad-resources-data";
 
-const CAD_EXT = /\.(step|stp|iges|igs|dxf|dwg|glb|gltf|stl|obj|zip|rar|7z|pdf)$/i;
+import { ALL_EXTENSIONS, VIEWABLE_RE } from "./cad-formats";
+
+const CAD_EXT = new RegExp(`\\.(${[...ALL_EXTENSIONS, "zip", "rar", "7z", "pdf"].join("|")})$`, "i");
 const REPLY_LIMIT = 6;
 const TEXT_LIMIT = 1600;
 
@@ -148,7 +150,7 @@ export default function createResourceDetail({ t }) {
       }
     }
     const modelFiles = new Set(models.map((model) => model.name));
-    const downloads = cooked ? cooked.files.filter((file) => !modelFiles.has(file.name) || !/^(step|stp|igs|iges|dxf|dwg|glb|gltf|stl|obj)$/.test(fileExtension(file.name) || fileExtension(file.href))) : [];
+    const downloads = cooked ? cooked.files.filter((file) => !modelFiles.has(file.name) || !VIEWABLE_RE.test(fileExtension(file.name) || fileExtension(file.href))) : [];
     const attachmentFor = (model) => cooked?.files.find((file) => file.name === model.name);
     return { cooked, models, downloads, attachmentFor, picture: item.image || cooked?.image || null };
   }

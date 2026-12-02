@@ -23,6 +23,26 @@ export default function configureCadPreviewDepth(viewer) {
     let scale = 0;
     viewer.group.traverse((object) => {
       if (!object.isMesh || !object.geometry) { return; }
+      if (object.isSkinnedMesh) {
+        // Animated meshes leave their bind-pose geometry bounds; use the posed
+        // bounds (computed when the animation starts) with room for motion.
+        if (!object.boundingBox) { object.computeBoundingBox(); }
+        const box = object.boundingBox;
+        if (!box || box.isEmpty()) { return; }
+        const size = box.max.distanceTo(box.min);
+        scale = Math.max(scale, size * object.matrixWorld.getMaxScaleOnAxis());
+        const point = box.min.clone();
+        for (const x of [box.min.x, box.max.x]) {
+          for (const y of [box.min.y, box.max.y]) {
+            for (const z of [box.min.z, box.max.z]) {
+              point.set(x, y, z).applyMatrix4(object.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+              nearest = Math.min(nearest, -point.z - size * 0.5);
+              farthest = Math.max(farthest, -point.z + size * 0.5);
+            }
+          }
+        }
+        return;
+      }
       const geometry = object.geometry;
       if (!bounds.has(geometry)) {
         geometry.computeBoundingBox();
