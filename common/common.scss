@@ -714,6 +714,9 @@ body.mlcv-resources-on .moaclab-cad-library {
 // ---- buttons --------------------------------------------------------------
 .mlcv-res__actions {
   display: flex;
+  // centre, not stretch: the upload label's hidden file input would
+  // otherwise make the row (and the publish button) 49px tall
+  align-items: center;
   gap: var(--ig-profile-btn-gap, 8px);
   max-width: var(--mlcv-res-narrow);
   margin: 0 auto;
