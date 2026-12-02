@@ -2,7 +2,7 @@
 // discourse-moaclab-tools plugin. Its header links ("local preview" and
 // "upload") are hidden in common.scss and replaced here by one button that
 // opens the file picker and then the viewer with the chosen file.
-const ACCEPT = ".step,.stp,.iges,.igs,.dxf,.dwg,.glb,.gltf,.stl,.obj";
+import { ACCEPT } from "./cad-formats";
 const PREVIEW_URL = "/viewer?mode=preview";
 
 let pendingFile = null;

@@ -1,6 +1,6 @@
 # Moaclab CAD Viewer
 
-Discourse 主题组件，在 moaclab.com 内查看 STEP、IGES、DXF、DWG、GLB、STL 与 OBJ 模型，并支持在帖子里用 `[moaclab-3d]` 短代码嵌入模型。
+Discourse 主题组件，在 moaclab.com 内查看 STEP、IGES、DXF、DWG、GLB、GLTF、STL、OBJ，以及 FBX、PLY、3MF、USDZ、DAE、3DS、3DM、IFC、VOX、G-code 模型，并支持在帖子里用 `[moaclab-3d]` 短代码嵌入模型。
 
 ## 依赖
 
@@ -35,6 +35,28 @@ Discourse 主题组件，在 moaclab.com 内查看 STEP、IGES、DXF、DWG、GLB
 - 数据只用 Discourse 公开 JSON（`/c/<id>/show.json`、`/c/<slug>/<id>/l/latest.json` 全部页、`/moaclab-cad/drawings.json`），当前标签页写在网址参数 `tab` 里。
 
 这些规则依赖插件的组件名 `moaclab-cad-library`、它的 `load()` / `drawings` / `nextBefore` 等字段和类名（`moaclab-cad-library__*`、`#cad-library-format`）。插件改动图纸列表的结构时，要同步检查本组件。
+
+## 新增格式（0.10.0）
+
+插件的查看器运行时（v055）只读 STEP、IGES、DXF、DWG、GLB、GLTF、STL、OBJ。其余格式由组件自己解析，再交给运行时显示，插件不用改、不用 rebuild：
+
+| 格式 | 解析 | 说明 |
+| --- | --- | --- |
+| FBX、DAE | three.js 加载器 | 带动画时画布底部出现播放条（播放 / 暂停、进度、片段、速度） |
+| PLY | three.js 加载器 | 没有面的点云按点显示 |
+| 3MF | three.js 加载器 | Z 向上转为 Y 向上；单位 mm |
+| USDZ（含 USDA / USDC） | three.js 加载器 | 贴图在包内 |
+| 3DS | three.js 加载器 | |
+| VOX | three.js 加载器 | MagicaVoxel 体素 |
+| G-code（.gcode .gco .g .nc .tap） | three.js 加载器 | 只显示挤出路径，不显示空走；没有零件，不能测量，上传分享只发预览图 |
+| 3DM | rhino3dm（WASM） | Rhino 文件，Z 向上转为 Y 向上 |
+| IFC | web-ifc（WASM） | 产品超过 3000 个时按颜色合并网格 |
+| 带动画的 GLB / GLTF | three.js 加载器 | 没有动画的仍走运行时 |
+
+- **按需加载**：解析代码打成主题资源（`about.json` 的 `assets`），只在打开这些格式时才下载，其他页面不受影响。`cad-formats.js`（约 720 KB）通过 `settings.theme_uploads_local` 以同源脚本加载；IFC 另有 `cad-formats-ifc.js`（约 3.6 MB）和 `web-ifc.wasm`，3DM 用 `rhino3dm.js` 和 `rhino3dm.wasm`，只在打开对应格式时下载。
+- **文件不离开浏览器**：和原有格式一样在本地解析。单个文件里没有的外部贴图（3DS、DAE、FBX 常见）不会向站点请求，模型按底色显示。
+- **构建**：`src/cad-formats/` 是源码，`assets/` 是构建产物（Discourse 从 Git 安装时不跑构建，所以提交产物）。改源码或升级 `three`、`rhino3dm`、`web-ifc` 后运行 `npm run build:formats`；`npm test` 会检查 `assets/` 是否与源码一致。
+- three.js 版本与运行时一致（r185），新格式的模型交给运行时的渲染器显示。
 
 ## 设置
 

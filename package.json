@@ -1,14 +1,17 @@
 {
   "name": "discourse-moaclab-cad-viewer",
-  "version": "0.9.2",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node scripts/validate.mjs && node --test test/*.test.mjs"
+    "test": "node scripts/validate.mjs && node scripts/build-formats.mjs --check && node --test test/*.test.mjs",
+    "build:formats": "node scripts/build-formats.mjs"
   },
   "devDependencies": {
     "esbuild": "0.25.9",
+    "rhino3dm": "8.35.0",
     "sass": "1.92.0",
-    "three": "0.180.0"
+    "three": "0.185.1",
+    "web-ifc": "0.0.81"
   }
 }

@@ -10,6 +10,7 @@ import installLibraryActions, { takePendingLocalFile } from "../lib/cad-library-
 import installLibrarySource from "../lib/cad-library-source";
 import { meshesToGlb } from "../lib/cad-glb-export";
 import installResourcePage from "../lib/cad-resources";
+import { VIEWABLE_RE, formatAssets } from "../lib/cad-formats";
 
 export default apiInitializer((api) => {
   const NS = "moaclab-cad-viewer";
@@ -114,7 +115,7 @@ export default apiInitializer((api) => {
     if (attrs.upload) {
       const fileUrl = resolveUploadLocator(attrs.upload);
       if (!fileUrl) return null;
-      if (!/^(step|stp|igs|iges|dxf|dwg|glb|gltf|stl|obj)$/.test(ext)) return null;
+      if (!VIEWABLE_RE.test(ext)) return null;
       const url = new URL("/viewer", window.location.origin);
       url.searchParams.set("embed", "1");
       url.searchParams.set("upload", attrs.upload);
@@ -129,7 +130,7 @@ export default apiInitializer((api) => {
       catch { return null; }
       if (!/^https?:$/.test(fileUrl.protocol)) return null;
       if (!/\/uploads\//.test(fileUrl.pathname) && fileUrl.origin === window.location.origin && !attrs.allow_local_url) return null;
-      if (!/^(step|stp|igs|iges|dxf|dwg|glb|gltf|stl|obj)$/.test(ext)) return null;
+      if (!VIEWABLE_RE.test(ext)) return null;
       const url = new URL("/viewer", window.location.origin);
       url.searchParams.set("embed", "1");
       url.searchParams.set("url", fileUrl.toString());
@@ -139,7 +140,7 @@ export default apiInitializer((api) => {
     }
 
     if (!/^[a-f0-9]{16}$/.test(id)) return null;
-    if (!/^(step|stp|igs|iges|dxf|dwg|glb|gltf|stl|obj)$/.test(ext)) return null;
+    if (!VIEWABLE_RE.test(ext)) return null;
     const configuredBase = themeSettings.embed_viewer_base || "/viewer";
     const base = /\/tools\/3d\/embed\/?$/i.test(configuredBase) ? "/viewer" : configuredBase;
     const url = new URL(base, window.location.origin);
@@ -266,7 +267,7 @@ export default apiInitializer((api) => {
     const rawUrl = params.get("url");
     const id = params.get("id");
     const ext = (params.get("ext") || "").toLowerCase();
-    if (!/^(step|stp|igs|iges|dxf|dwg|glb|gltf|stl|obj)$/.test(ext)) return null;
+    if (!VIEWABLE_RE.test(ext)) return null;
     if (id) {
       if (!/^[a-f0-9]{16}$/.test(id)) return null;
       return { url: new URL(`/moaclab-cad/models/${id}`, window.location.origin).toString(), ext, name: params.get("name") || `Moaclab CAD.${ext}` };
@@ -560,7 +561,8 @@ export default apiInitializer((api) => {
       // A 3D model is posted as its display mesh (GLB, triangles only); a 2D
       // drawing as a high-resolution picture.
       const page = document.getElementById(`${NS}-page`);
-      const drawing2d = Boolean(page?.querySelector(".mlcv-dxf-layer svg"));
+      // Toolpaths and point clouds have no triangles to export: share a picture.
+      const drawing2d = Boolean(page?.querySelector(".mlcv-dxf-layer svg")) || Boolean(state.instance.group?.userData?.mlcvLinesOnly);
       let body = "";
       if (!drawing2d) {
         const baseName = state.currentFile.name.replace(/\.[^.]+$/, "") || "moaclab-cad";
@@ -739,6 +741,10 @@ export default apiInitializer((api) => {
       installComposerBridge(page);
       installCadWorkbench(state.instance, {
         t,
+        formatAssets: formatAssets(themeSettings, {
+          dracoScriptUrl: `${ASSET_BASE}/draco-wasm-wrapper-v055.js`,
+          dracoWasmUrl: `${ASSET_BASE}/draco-decoder-v055.wasm`,
+        }),
         embedded: isEmbed(),
         context: drawingContext,
         isRemote: () => state.loadingRouteFile,

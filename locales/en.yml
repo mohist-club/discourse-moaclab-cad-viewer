@@ -1,6 +1,6 @@
 en:
   theme_metadata:
-    description: "View STEP, IGES, DXF, DWG, GLB, STL and OBJ models inside Discourse"
+    description: "View STEP, IGES, DXF, DWG, GLB, FBX, OBJ, STL, 3MF, PLY, USDZ, DAE, 3DS, 3DM, IFC, VOX and G-code models inside Discourse"
   moaclab_cad_viewer:
     breadcrumb: "Breadcrumb"
     localPreview: "Drawing preview"
@@ -106,6 +106,13 @@ en:
     style: "Style"
     measure: "Measure"
     info: "Info"
+    formatUnavailable: "This format needs the component's format loader files"
+    animation: "Animation"
+    play: "Play"
+    pause: "Pause"
+    animationProgress: "Animation progress"
+    animationClip: "Animation clip"
+    animationSpeed: "Speed"
     screenshot: "Capture"
     fullscreen: "Fullscreen"
     solid: "Solid"
