@@ -192,7 +192,20 @@ export function installAnimationBar(viewer, formats, object, clips, t) {
  * runtime, the same way the runtime's own loadFile() does for GLB / STL.
  * Returns the parse result, or null on failure (status already shown).
  */
-export async function loadWithFormats(viewer, file, ext, buffer, assets) {
+// rhino3dm (3DM) is built with Emscripten embind, which generates code with
+// new Function(). A Content Security Policy without 'unsafe-eval' (Discourse's
+// default) blocks that inside the decoder worker, so check up front.
+export function evalAllowed() {
+  try { return new Function("return true")() === true; } catch { return false; }
+}
+
+export async function loadWithFormats(viewer, file, ext, buffer, assets, t = (_key, fallback) => fallback) {
+  if (ext === "3dm" && !evalAllowed()) {
+    const label = viewer.root.querySelector("[data-canvas-file-name]");
+    if (label) { label.textContent = file.name; }
+    viewer.setStatus(`${viewer.text.error} · ${t("rhinoBlocked", "3DM files cannot be opened on this site: its security policy blocks the Rhino decoder. Export the model as STEP, OBJ or GLB.")}`, true);
+    return null;
+  }
   viewer.setStatus(viewer.text.loading, false, true);
   const label = viewer.root.querySelector("[data-canvas-file-name]");
   if (label) { label.textContent = file.name; }

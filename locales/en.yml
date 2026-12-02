@@ -106,6 +106,7 @@ en:
     style: "Style"
     measure: "Measure"
     info: "Info"
+    rhinoBlocked: "3DM files cannot be opened on this site: its security policy blocks the Rhino decoder. Export the model as STEP, OBJ or GLB."
     formatUnavailable: "This format needs the component's format loader files"
     animation: "Animation"
     play: "Play"
