@@ -17,7 +17,6 @@ import { setOpenedFromList } from "./cad-library-actions";
 import { rememberPreview } from "./cad-library-navigation";
 import { dragHasFiles } from "./cad-formats";
 import createPreviewDialog, { PREVIEW_FORMATS } from "./cad-preview-dialog";
-import createResourceDetail from "./cad-resources-detail";
 import { el, icon } from "./cad-resources-dom";
 import {
   applyModels, filterResources, formatKind, listsToResources, popularResources, readState, resourceStats, writeState,
@@ -52,7 +51,6 @@ export default function installResourcePage(api, { t, categoryId, filePicker, op
   let loading = null; // { at, promise }
   let failed = false;
   let restoreScroll = true;
-  const detail = createResourceDetail({ t });
   const dialog = createPreviewDialog({ t, filePicker, openFile });
   // files dragged onto the page open the preview pop-up, already in its
   // "release to open" state
@@ -61,7 +59,6 @@ export default function installResourcePage(api, { t, categoryId, filePicker, op
     event.preventDefault();
     dialog.open({ dragging: true });
   };
-  const wide = () => window.matchMedia?.("(min-width: 768px)").matches ?? true;
 
   // ---- data -----------------------------------------------------------------
   // Category, first topic page and model list in parallel; the first page is
@@ -185,14 +182,7 @@ export default function installResourcePage(api, { t, categoryId, filePicker, op
       return el("a", {
         class: "mlcv-res__feat",
         href: item.url,
-        onclick: (event) => {
-          if (wide() && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-            event.preventDefault();
-            detail.open(item, event.currentTarget);
-            return;
-          }
-          rememberScroll();
-        },
+        onclick: rememberScroll,
       }, [
         el("span", { class: `mlcv-res__feat-thumb${item.image ? "" : ` is-${kind}`}` }, [
           item.image
@@ -226,19 +216,12 @@ export default function installResourcePage(api, { t, categoryId, filePicker, op
 
   // One resource as a card: the picture (or the file type) with its format
   // and a 3D mark, the title, then author, likes and replies. The picture and
-  // title open the post (desktop: the post pop-up); "Online preview" on hover
+  // title open the topic; "Online preview" on hover
   // opens the model in the viewer.
   function card(item) {
     const label = [item.title, item.format, item.username && `@${item.username}`].filter(Boolean).join(" · ");
-    const openPost = (event) => {
-      // desktop: Instagram's post pop-up; modified clicks and phones open the topic
-      if (wide() && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-        event.preventDefault();
-        detail.open(item, event.currentTarget);
-        return;
-      }
-      rememberScroll();
-    };
+    // the picture and the title go straight to the topic
+    const openPost = rememberScroll;
     const thumb = el("a", { class: "mlcv-res__thumb", href: item.url, "aria-label": label, onclick: openPost },
       item.image
         ? [el("img", { src: item.image, alt: "", loading: "lazy", decoding: "async" })]
@@ -376,7 +359,6 @@ export default function installResourcePage(api, { t, categoryId, filePicker, op
   }
 
   function unmount() {
-    detail.close();
     dialog.close({ restoreFocus: false });
     document.removeEventListener("dragenter", onPageDrag);
     root?.remove();
