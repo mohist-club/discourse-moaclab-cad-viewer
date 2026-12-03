@@ -324,11 +324,28 @@ export default apiInitializer((api) => {
     }
   }
 
+  // The model's name as the page title, so a browser tab or the desktop
+  // client's tab names the model instead of the generic viewer title.
+  function showModelTitle(name) {
+    if (!name || isEmbed() || !isRoute()) return;
+    const site = (document.querySelector("meta[property='og:site_name']")?.content || "").trim();
+    const title = site ? `${name} - ${site}` : name;
+    document.title = title;
+    // Discourse sets the route's own title once the transition settles
+    const path = window.location.pathname + window.location.search;
+    setTimeout(() => {
+      if (window.location.pathname + window.location.search === path) document.title = title;
+    }, 600);
+  }
+
   async function loadInitialFile() {
     // Coming back to the client's preview tab: reopen the last local file.
     const back = inClient() && new URLSearchParams(window.location.search).get("mode") === "preview";
     const localFile = takePendingLocalFile() || (back ? lastLocalFile() : null);
-    if (localFile) await state.instance.loadFile(localFile);
+    if (localFile) {
+      showModelTitle(localFile.name);
+      await state.instance.loadFile(localFile);
+    }
     else await loadRouteFile();
   }
 
@@ -345,6 +362,7 @@ export default apiInitializer((api) => {
     const key = `${file.url}|${file.ext}|${file.name}`;
     if (state.routeFileKey === key) return;
     state.routeFileKey = key;
+    showModelTitle(file.name);
     state.loadingRouteFile = true;
     try {
       state.instance.clearModel?.();
