@@ -56,9 +56,10 @@ export default function installCadWorkbench(viewer, options = {}) {
 
   const breadcrumb = element("nav", "mlcv-wb-breadcrumb");
   breadcrumb.setAttribute("aria-label", t("breadcrumb", "Breadcrumb"));
-  const back = element("a", "", t("drawingLibrary", "Drawing library"));
+  const back = element("a", "mlcv-wb-back");
   back.href = "/viewer";
-  const backIcon = element("span"); backIcon.innerHTML = icons.ArrowLeft; back.prepend(backIcon);
+  back.title = t("drawingLibrary", "Drawing library"); back.setAttribute("aria-label", back.title);
+  back.innerHTML = icons.ArrowLeft;
   const separator = element("span"); separator.innerHTML = icons.ChevronRight;
   const crumbTitle = element("span", "mlcv-wb-crumb-title", t("localPreview", "Local preview"));
   breadcrumb.append(back, separator, crumbTitle);
@@ -89,6 +90,8 @@ export default function installCadWorkbench(viewer, options = {}) {
   q(".mlcv-file").append(fullButton);
   q(".mlcv-corner")?.remove();
 
+  // Toolbar buttons that open the floating panel: a second click closes it.
+  const PANELS = ["tree", "section", "explode", "style", "info"];
   const toolIcons = { home:"Scan", orbit:"Orbit", pan:"Hand", inspect:"Focus", tree:"Layers", section:"Scissors", explode:"Expand", style:"SlidersHorizontal", measure:"Ruler", info:"Info" };
   viewer.toolbar.querySelectorAll("[data-action]").forEach((node) => {
     const icon = toolIcons[node.dataset.action];
@@ -133,24 +136,12 @@ export default function installCadWorkbench(viewer, options = {}) {
     node.dataset.wbTab = value; node.setAttribute("role", "tab"); tabs.append(node);
   }
   tabs.append(button("PanelRightClose",t("close", "Close"),()=>viewer.closePanel()));
-  // Reopen the collapsed inspector: last item of the view-button group, shown
-  // only while the inspector is closed. The icon (lucide panel-right-open) is
-  // inline because cad-workbench-icons.js is a generated file.
-  const openInspector = element("button", "mlcv-wb-button mlcv-wb-panel-reopen");
-  openInspector.type = "button";
-  openInspector.title = t("openPanel", "Show panel");
-  openInspector.setAttribute("aria-label", openInspector.title);
-  openInspector.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-panel-right-open" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M15 3v18"></path><path d="m10 15-3-3 3-3"></path></svg>';
-  openInspector.hidden = true;
-  listen(openInspector, "click", () => viewer.openPanel(activePanel));
-  viewcube.append(openInspector);
   inspector.append(tabs, viewer.panel);
   viewer.shell.append(inspector);
   const foot = element("div", "mlcv-wb-foot", t("localRendering", "Rendered locally")); inspector.append(foot);
   const togglePanel = (open) => {
     root.classList.toggle("mlcv-wb-panel-open", open);
     inspector.hidden = !open; viewer.panel.hidden = !open;
-    openInspector.hidden = open || !!options.embedded;
     defer(() => viewer.resize());
   };
   const notice = element("div", "mlcv-wb-state"); notice.hidden = true; notice.setAttribute("role", "status");
@@ -263,7 +254,9 @@ export default function installCadWorkbench(viewer, options = {}) {
       body.replaceChildren();const settings=section(body,t("explode","Explode"));
       const slider=range(settings,t("separation","Separation"),this.explodeValue,0,100,value=>{this.clearMeasure();this.setExplode(value);if(this.sectionEnabled){sectionPosition();}});slider.disabled=this.meshes.length<2;
     }
-    this.panel.querySelector("header").hidden=["style","tree","info"].includes(kind);
+    this.panel.querySelector("header").hidden=false;
+    // the toolbar button that opened this panel stays pressed (the runtime only marks the clicked one)
+    this.toolbar.querySelectorAll(".mlcv-tool").forEach(node=>{if(PANELS.includes(node.dataset.action)){node.classList.toggle("is-active",node.dataset.action===kind);}});
   });
   wrap("closePanel",function(){old.closePanel.call(this);togglePanel(false);});
   wrap("setStyle",function(mode){old.setStyle.call(this,mode==="wire"?"solid":mode);this.styleMode=mode;applyEdges();});
@@ -315,6 +308,7 @@ export default function installCadWorkbench(viewer, options = {}) {
     originalFileLabel.textContent=file.name;
     meta.textContent=`${file.name.split(".").pop().toUpperCase()} · ${(file.size/1048576).toFixed(2)} MB`;
     topicLink.hidden=true;foot.textContent=remote?t("localRendering","Rendered locally"):t("localNotUploaded","Local file · not uploaded");
+    meta.textContent=`${meta.textContent} · ${foot.textContent}`;
     if(remote){const context=options.context?.();const url=safeTopicUrl(context?.topic_url,location.origin);if(url){topicLink.href=url;topicLink.hidden=false;}if(context?.title){title.textContent=context.title;crumbTitle.textContent=context.title;}if(context?.username){meta.textContent=`${context.username} · ${meta.textContent}`;}}
     stopAnimation();stopAnimation=()=>{};
     // Formats the runtime cannot read, and GLB / glTF with animation clips
@@ -352,11 +346,19 @@ export default function installCadWorkbench(viewer, options = {}) {
     if(node?.disabled){return;}
     if(name==="measure"){this.controls.autoRotate=false;this.inspectMode=false;this.syncInspectButton();}
     if(name==="orbit"||name==="pan"){this.setMeasure(false);}
+    if(PANELS.includes(name)&&!inspector.hidden&&activePanel===name){this.closePanel();return;}
     return old.action.call(this,name,node);
   });
   wrap("resize",function(){
     const rect=this.canvasHost.getBoundingClientRect();if(rect.width<2||rect.height<2){return;}
-    this.renderer.setSize(rect.width,rect.height,true);this.camera.aspect=rect.width/rect.height;this.camera.updateProjectionMatrix();
+    this.renderer.setSize(rect.width,rect.height,true);this.camera.aspect=rect.width/rect.height;
+    // The panel floats over the canvas: move the picture by half the panel so
+    // the model stays centred in what is left. Wide: the panel is on the
+    // right, move left. Phones: it sits above the tool bar, move up.
+    const open=!inspector.hidden&&!options.embedded;
+    const shiftX=open&&rect.width>700?Math.round((inspector.offsetWidth+16)/2):0;
+    const shiftY=open&&rect.width<=700?Math.round((inspector.offsetHeight+12)/2):0;
+    if(shiftX||shiftY){this.camera.setViewOffset(rect.width,rect.height,shiftX,shiftY,rect.width,rect.height);}else{this.camera.clearViewOffset();}
   });
   const onControls=()=>{const distance=viewer.camera.position.distanceTo(viewer.controls.target);const value=distance>0?Math.round(scaleAtFit/distance*100):100;if(zoomText.textContent!==`${value}%`){zoomText.textContent=`${value}%`;}};
   viewer.controls.addEventListener("change",onControls);
@@ -364,7 +366,7 @@ export default function installCadWorkbench(viewer, options = {}) {
   captureOriginals();viewer.applyCanvasTheme();
   title.textContent=t("localPreview","Local preview");crumbTitle.textContent=title.textContent;meta.textContent=FORMAT_SUMMARY;
   originalFileLabel.textContent=t("demo","Assembly demo");
-  if(!options.embedded&&window.innerWidth>900){viewer.openPanel("style");}else{togglePanel(false);}
+  togglePanel(false);
   defer(()=>{viewer.resize();viewer.fit();});
   return { setFileContext: (value) => { file=value; }, reset };
 }

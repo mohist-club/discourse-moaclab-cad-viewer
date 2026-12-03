@@ -516,6 +516,10 @@ export default apiInitializer((api) => {
       await captureSvgPreview(dxfSvg, target);
     } else {
       const sourceCanvas = page?.querySelector(".mlcv-canvas canvas");
+      // An open side panel shifts the picture left; capture it centred.
+      const viewer = state.instance;
+      const shifted = Boolean(viewer?.camera?.view?.enabled);
+      if (shifted) { viewer.camera.clearViewOffset(); viewer.renderer.render(viewer.scene, viewer.camera); }
       if (sourceCanvas) {
         drawContain(ctx, sourceCanvas, sourceCanvas.width || sourceCanvas.clientWidth || 1280, sourceCanvas.height || sourceCanvas.clientHeight || 720, target.width, target.height);
       } else {
@@ -523,6 +527,7 @@ export default apiInitializer((api) => {
         ctx.font = "600 42px system-ui, -apple-system, BlinkMacSystemFont, sans-serif";
         ctx.fillText(file?.name || "Moaclab CAD Preview", 64, 360);
       }
+      if (shifted) viewer.resize();
     }
 
     const blob = await blobFromCanvas(target, "image/png");
@@ -607,6 +612,7 @@ export default apiInitializer((api) => {
 
   async function composeCurrentFile() {
     if (!state.currentFile || state.uploading) return;
+    state.closeShareMenu?.();
     if (!api.getCurrentUser()) {
       api.container.lookup("route:application").send("showLogin");
       return;
@@ -663,14 +669,20 @@ export default apiInitializer((api) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "mlcv-post";
-    button.hidden = true;
     button.textContent = t("shareUpload", "Upload & share");
     button.title = t("shareHint", "Shares a view-only 3D mesh (2D drawings: a picture). The source file stays on your computer.");
     button.addEventListener("click", composeCurrentFile);
-    headerFile.appendChild(button);
+    // 发帖分享 and, when private sources are on, a ▾ that opens its options.
+    const group = document.createElement("span");
+    group.className = "mlcv-share";
+    group.hidden = true;
+    group.appendChild(button);
+    headerFile.appendChild(group);
     state.shareButton = button;
 
     let keepLabel = null;
+    let more = null;
+    let menu = null;
     if (themeSettings.private_source_upload ?? false) {
       keepLabel = document.createElement("label");
       keepLabel.className = "mlcv-keep-source";
@@ -681,26 +693,60 @@ export default apiInitializer((api) => {
       const text = document.createElement("span");
       text.textContent = t("privateSource", "Also keep the source privately");
       keepLabel.append(input, text);
-      headerFile.appendChild(keepLabel);
       state.keepSourceInput = input;
+
+      more = document.createElement("button");
+      more.type = "button";
+      more.className = "mlcv-share-more";
+      more.hidden = true;
+      more.title = t("shareOptions", "Share options");
+      more.setAttribute("aria-label", more.title);
+      more.setAttribute("aria-expanded", "false");
+      more.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+      menu = document.createElement("div");
+      menu.className = "mlcv-share-menu";
+      menu.hidden = true;
+      const hint = document.createElement("p");
+      hint.textContent = keepLabel.title;
+      menu.append(keepLabel, hint);
+      const setMenu = (open) => {
+        menu.hidden = !open;
+        more.setAttribute("aria-expanded", String(open));
+      };
+      more.addEventListener("click", () => setMenu(menu.hidden));
+      input.addEventListener("change", () => group.classList.toggle("is-keeping", input.checked));
+      state.shareAbort?.abort();
+      state.shareAbort = new AbortController();
+      document.addEventListener("click", (event) => {
+        if (!menu.hidden && !group.contains(event.target)) setMenu(false);
+      }, { signal: state.shareAbort.signal });
+      state.closeShareMenu = () => setMenu(false);
+      group.append(more, menu);
     }
 
     state.bridge = {
       setFile(file, remote) {
         state.currentFile = remote ? null : file;
         state.currentFileKey = remote ? "" : `${file.name}:${file.size}:${file.lastModified}`;
-        button.hidden = remote;
+        group.hidden = remote;
         if (keepLabel) {
           keepLabel.hidden = remote || !/^(step|stp|igs|iges|dxf|dwg)$/.test(fileExt(file?.name || ""));
           state.keepSourceInput.checked = false;
+          group.classList.remove("is-keeping");
+          more.hidden = keepLabel.hidden;
+          state.closeShareMenu();
         }
         setShareButtonState(t("shareUpload", "Upload & share"), false);
       },
       clearFile() {
         state.currentFile = null;
         state.currentFileKey = "";
-        button.hidden = true;
-        if (keepLabel) keepLabel.hidden = true;
+        group.hidden = true;
+        if (keepLabel) {
+          keepLabel.hidden = true;
+          more.hidden = true;
+          state.closeShareMenu();
+        }
       },
     };
   }
@@ -844,6 +890,9 @@ export default apiInitializer((api) => {
     state.failed = false;
     document.getElementById(`${NS}-page`)?.remove();
     state.shareButton = null;
+    state.shareAbort?.abort();
+    state.shareAbort = null;
+    state.closeShareMenu = null;
     state.currentFile = null;
     state.currentFileKey = "";
     state.routeFileKey = "";

@@ -1184,13 +1184,14 @@ body.mlcv-preview-modal.ig-desktop-app {
 // the header row's buttons share one height (the file label was 2.5px taller)
 // and one line (Discourse gives every label a bottom margin, which lifted
 // the file label 3px)
-.moaclab-cad-viewer-mount.mlcv-workbench .mlcv-file > :is(.mlcv-open, .mlcv-wb-topic, .mlcv-post, .mlcv-wb-button, .mlcv-modal-close) {
+.moaclab-cad-viewer-mount.mlcv-workbench .mlcv-file > :is(.mlcv-open, .mlcv-wb-topic, .mlcv-post, .mlcv-wb-button, .mlcv-modal-close),
+.moaclab-cad-viewer-mount.mlcv-workbench .mlcv-share > :is(.mlcv-post, .mlcv-share-more) {
   flex: none;
   margin: 0;
   box-sizing: border-box;
-  height: 34px;
-  min-height: 34px;
-  max-height: 34px;
+  height: 36px;
+  min-height: 36px;
+  max-height: 36px;
   line-height: 20px;
 }
 
@@ -1570,3 +1571,140 @@ html.mlcv-rd-open { overflow: hidden; }
 .mlcv-keep-source[hidden]{display:none!important}
 .mlcv-keep-source input{margin:0;accent-color:var(--tertiary)}
 .moaclab-cad-viewer-private-source{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px dashed var(--primary-low-mid);border-radius:6px;color:var(--tertiary);font-size:var(--font-down-1)}
+
+// =========================================================
+// One canvas (0.12.0): the model fills the whole viewer and everything else
+// floats on it. Top left: back arrow (full page), name and meta line. Top
+// right: topic, open, share ▾, fullscreen, close (pop-up only). Bottom: view
+// presets left, tools centre, zoom right. The side panel floats over the
+// right of the canvas and opens from its tool bar button (click again to
+// close); the picture shifts left while it is open (cad-workbench.js).
+// =========================================================
+.moaclab-cad-viewer-mount.mlcv-workbench {
+  --mlcv-float: color-mix(in srgb, var(--secondary, #fff) 92%, transparent);
+  --mlcv-float-shadow: 0 0 0 1px color-mix(in srgb, var(--primary, #000) 8%, transparent), 0 2px 8px color-mix(in srgb, var(--primary, #000) 6%, transparent);
+  padding: 0;
+
+  .mlcv-shell,
+  &.mlcv-wb-panel-open .mlcv-shell,
+  .mlcv-shell.mlcv-wb-fullscreen,
+  .mlcv-shell:fullscreen { position: relative; display: block; height: 100%; padding: 0; }
+  .mlcv-stage { position: absolute; inset: 0; border: 0; }
+
+  // the hint line (click / drag / scroll / right-drag) is gone; loading and
+  // errors show in the centre (.mlcv-wb-state)
+  .mlcv-status, .mlcv-wb-canvas-file, .mlcv-wb-foot, .mlcv-wb-tabs { display: none !important; }
+
+  .mlcv-header {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    right: 16px;
+    z-index: 20;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 0;
+    background: none;
+    pointer-events: none;
+    > * { pointer-events: auto; }
+  }
+  .mlcv-wb-breadcrumb { flex: none; display: flex; }
+  .mlcv-wb-breadcrumb > :not(.mlcv-wb-back) { display: none !important; }
+  .mlcv-wb-back {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 36px; height: 36px; border-radius: 8px;
+    background: var(--mlcv-float); box-shadow: var(--mlcv-float-shadow); color: var(--mlcv-ink);
+    svg { width: 18px; height: 18px; }
+    &:hover { color: var(--mlcv-ink); background: var(--secondary); }
+  }
+  .mlcv-context { flex: 1 1 auto; min-width: 0; max-width: 460px; padding: 0 4px; }
+  .mlcv-wb-title { font-size: 18px; line-height: 24px; font-weight: 700; }
+  .mlcv-wb-meta { margin: 2px 0 0; font-size: 13px; line-height: 18px; }
+  .mlcv-wb-title, .mlcv-wb-meta { text-shadow: 0 0 6px var(--secondary, #fff); }
+  .mlcv-file { flex: none; margin-left: auto; max-width: none; flex-wrap: nowrap; gap: 8px; }
+  .mlcv-open, .mlcv-wb-topic, .mlcv-file > .mlcv-wb-button, .mlcv-modal-close {
+    border: 0; border-radius: 8px; background: var(--mlcv-float); box-shadow: var(--mlcv-float-shadow); color: var(--mlcv-ink); font-size: 14px; font-weight: 600; padding: 0 14px;
+  }
+  .mlcv-file > .mlcv-wb-button, .mlcv-modal-close { width: 36px; padding: 0; }
+  .mlcv-open:hover, .mlcv-wb-topic:hover, .mlcv-file > .mlcv-wb-button:hover, .mlcv-modal-close:hover { background: var(--secondary); color: var(--mlcv-ink); }
+
+  .mlcv-share { position: relative; display: inline-flex; }
+  .mlcv-post { border: 0; border-radius: 8px; padding: 0 14px; background: var(--tertiary); color: var(--secondary); font-size: 14px; font-weight: 600; }
+  .mlcv-post:hover { background: var(--tertiary-hover, var(--tertiary)); }
+  .mlcv-share:has(.mlcv-share-more:not([hidden])) .mlcv-post { border-radius: 8px 0 0 8px; padding-right: 10px; }
+  .mlcv-share-more {
+    position: relative; width: 30px; padding: 0; border: 0; border-left: 1px solid color-mix(in srgb, var(--secondary) 35%, transparent);
+    border-radius: 0 8px 8px 0; background: var(--tertiary); color: var(--secondary);
+    display: inline-flex; align-items: center; justify-content: center;
+    svg { width: 16px; height: 16px; }
+  }
+  .mlcv-share.is-keeping .mlcv-share-more::after { content: ""; position: absolute; top: 6px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--secondary); }
+  .mlcv-share-menu {
+    position: absolute; top: calc(100% + 8px); right: 0; width: 280px; box-sizing: border-box; padding: 12px;
+    border-radius: 12px; background: var(--secondary); color: var(--mlcv-ink);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 8%, transparent), 0 12px 32px color-mix(in srgb, var(--primary) 14%, transparent);
+    p { margin: 8px 0 0; color: var(--mlcv-muted); font-size: 12px; line-height: 18px; }
+  }
+  .mlcv-share-menu .mlcv-keep-source { display: flex; margin: 0; font-size: 14px; font-weight: 600; color: var(--mlcv-ink); white-space: normal; }
+
+  // bottom row
+  .mlcv-toolbar, .mlcv-shell:fullscreen .mlcv-toolbar, .mlcv-shell:-webkit-full-screen .mlcv-toolbar {
+    bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px)); padding: 4px; gap: 2px; border: 0; border-radius: 12px;
+    background: var(--mlcv-float); box-shadow: var(--mlcv-float-shadow); max-width: calc(100% - 32px);
+  }
+  .mlcv-tool { width: 36px; min-width: 36px; height: 36px; border-radius: 8px; }
+  .mlcv-tool svg { width: 18px; height: 18px; }
+  .mlcv-tool.is-active { background: var(--mlcv-ink); color: var(--secondary); }
+  .mlcv-tool[data-action="orbit"].is-active, .mlcv-tool[data-action="pan"].is-active { background: var(--mlcv-accent-soft); color: var(--mlcv-accent); }
+  .mlcv-viewcube {
+    top: auto; right: auto; left: 16px; bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px));
+    height: 44px; padding: 4px; gap: 2px; border-radius: 12px; background: var(--mlcv-float); box-shadow: var(--mlcv-float-shadow);
+  }
+  .mlcv-viewcube button { height: 36px; min-width: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--mlcv-ink); font-size: 13px; }
+  .mlcv-viewcube svg { width: 16px; height: 16px; }
+  .mlcv-wb-zoom {
+    right: 16px; bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px)); height: 44px; padding: 0 4px; gap: 2px;
+    border-radius: 12px; background: var(--mlcv-float); box-shadow: var(--mlcv-float-shadow); color: var(--mlcv-ink);
+  }
+  .mlcv-wb-zoom button { width: 32px; height: 32px; min-width: 32px; border-radius: 8px; color: var(--mlcv-ink); }
+  .mlcv-wb-zoom output { min-width: 44px; font-size: 13px; color: var(--mlcv-muted); }
+  .mlcv-wb-anim { bottom: max(72px, calc(env(safe-area-inset-bottom) + 68px)); border: 0; border-radius: 12px; background: var(--mlcv-float); box-shadow: var(--mlcv-float-shadow); }
+
+  // the panel floats over the right of the canvas
+  .mlcv-wb-inspector {
+    position: absolute; top: 68px; right: 16px; bottom: 76px; z-index: 15;
+    width: 300px; box-sizing: border-box; padding: 0 16px 8px;
+    border: 0; border-radius: 12px; background: var(--mlcv-float); box-shadow: var(--mlcv-float-shadow);
+    backdrop-filter: blur(12px);
+  }
+  .mlcv-panel header { height: 48px; border-bottom: 1px solid var(--mlcv-line); }
+  .mlcv-panel header strong { font-size: 15px; font-weight: 600; color: var(--mlcv-ink); }
+  .mlcv-panel header button { width: 32px; height: 32px; border-radius: 8px; color: var(--mlcv-muted); }
+  .mlcv-wb-section:last-of-type { border-bottom: 0; }
+
+  &.mlcv-workbench--embedded .mlcv-wb-inspector { top: 16px; }
+
+  @media (max-width: 1100px) {
+    .mlcv-viewcube { bottom: max(72px, calc(env(safe-area-inset-bottom) + 68px)); }
+  }
+  @media (max-width: 700px) {
+    .mlcv-header { top: 12px; left: 12px; right: 12px; gap: 8px; }
+    .mlcv-wb-title { font-size: 15px; line-height: 20px; }
+    .mlcv-wb-meta { font-size: 12px; line-height: 16px; }
+    .mlcv-file { gap: 6px; }
+    .mlcv-open, .mlcv-wb-topic { width: 36px; min-width: 36px; padding: 0; }
+    .mlcv-open span:not(:first-child), .mlcv-wb-topic span { display: none; }
+    .mlcv-post { font-size: 13px; padding: 0 10px; }
+    .mlcv-file > .mlcv-wb-button { display: none; }
+    .mlcv-share-menu { position: fixed; top: 60px; left: 12px; right: 12px; width: auto; }
+    .mlcv-viewcube, .mlcv-wb-zoom { display: none; }
+    .mlcv-toolbar, .mlcv-shell:fullscreen .mlcv-toolbar { left: 12px; right: 12px; width: auto; max-width: none; transform: none; bottom: max(12px, calc(env(safe-area-inset-bottom) + 8px)); justify-content: space-between; }
+    .mlcv-tool { flex: 1 0 36px; width: 36px; min-width: 36px; height: 40px; }
+    .mlcv-tool:is([data-action="pan"], [data-action="shot"]) { display: none; }
+    .mlcv-wb-inspector { top: auto; left: 12px; right: 12px; bottom: max(72px, calc(env(safe-area-inset-bottom) + 68px)); width: auto; max-height: 55%; }
+  }
+}
+
+// the pop-up: the viewer is the canvas, edge to edge inside its rounded frame
+body.mlcv-preview-modal .moaclab-cad-viewer-page { overflow: hidden; }
