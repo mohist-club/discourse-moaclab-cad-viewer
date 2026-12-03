@@ -7,6 +7,7 @@ const PREVIEW_URL = "/viewer?mode=preview";
 
 let pendingFile = null;
 let fromList = false;
+let lastFile = null;
 
 // Set when the resources page opens the viewer (a picked file or a card's
 // preview): the viewer then shows as a pop-up over the page instead of
@@ -23,7 +24,14 @@ export function openedFromList() {
 export function takePendingLocalFile() {
   const file = pendingFile;
   pendingFile = null;
+  if (file) { lastFile = file; }
   return file;
+}
+
+// The last local file the viewer opened. The desktop client keeps it to
+// reopen when its preview tab is switched back to (the tab only has the URL).
+export function lastLocalFile() {
+  return lastFile;
 }
 
 export default function installLibraryActions(api, t) {
