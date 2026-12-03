@@ -6,7 +6,7 @@ import installDxfPolylines from "../lib/cad-dxf-polylines";
 import { serializeDrawingSvg } from "../lib/cad-svg-snapshot";
 import { installCadFileSnapshot, readUploadResponse, uploadErrorHint } from "../lib/cad-upload-errors";
 import rememberDrawingLibrary, { drawingContext } from "../lib/cad-library-navigation";
-import installLibraryActions, { openedFromList, setOpenedFromList, takePendingLocalFile } from "../lib/cad-library-actions";
+import installLibraryActions, { lastLocalFile, openedFromList, setOpenedFromList, takePendingLocalFile } from "../lib/cad-library-actions";
 import installLibrarySource from "../lib/cad-library-source";
 import { meshesToGlb } from "../lib/cad-glb-export";
 import installResourcePage from "../lib/cad-resources";
@@ -33,7 +33,10 @@ export default apiInitializer((api) => {
   // Opened from the resources page (online preview, a card's preview): the
   // viewer shows as a pop-up over that page instead of taking its place.
   const MODAL_CLASS = "mlcv-preview-modal";
-  const isModal = () => isRoute() && !isEmbed() && openedFromList();
+  // In the desktop client (the Instagram theme's client mode) the viewer
+  // opens full page in its own client tab instead; the theme opens the tab.
+  const inClient = () => document.body.classList.contains("ig-desktop-app");
+  const isModal = () => isRoute() && !isEmbed() && !inClient() && openedFromList();
   const routeClasses = () => {
     const modal = isModal();
     document.body.classList.toggle(MODAL_CLASS, modal);
@@ -322,7 +325,9 @@ export default apiInitializer((api) => {
   }
 
   async function loadInitialFile() {
-    const localFile = takePendingLocalFile();
+    // Coming back to the client's preview tab: reopen the last local file.
+    const back = inClient() && new URLSearchParams(window.location.search).get("mode") === "preview";
+    const localFile = takePendingLocalFile() || (back ? lastLocalFile() : null);
     if (localFile) await state.instance.loadFile(localFile);
     else await loadRouteFile();
   }
