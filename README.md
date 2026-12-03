@@ -56,7 +56,7 @@ Discourse 主题组件，在 moaclab.com 内查看 STEP、IGES、DXF、DWG、GLB
 | 3DS | three.js 加载器 | |
 | VOX | three.js 加载器 | MagicaVoxel 体素 |
 | G-code（.gcode .gco .g .nc .tap） | three.js 加载器 | 只显示挤出路径，不显示空走；没有零件，不能测量，上传分享只发预览图 |
-| 3DM | rhino3dm（WASM） | Rhino 文件，Z 向上转为 Y 向上 |
+| 3DM | rhino3dm（WASM） | Rhino 文件，Z 向上转为 Y 向上。rhino3dm 用 embind 生成代码，需要 CSP 允许 `unsafe-eval`；moaclab.com 的 CSP 不允许（Discourse 默认），所以线上打开 3DM 会直接提示改用 STEP / OBJ / GLB（0.11.1） |
 | IFC | web-ifc（WASM） | 产品超过 3000 个时按颜色合并网格 |
 | 带动画的 GLB / GLTF | three.js 加载器 | 没有动画的仍走运行时 |
 
