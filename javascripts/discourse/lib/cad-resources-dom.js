@@ -1,5 +1,5 @@
-// DOM helpers and icons shared by the resources page (cad-resources.js) and
-// its detail pop-up (cad-resources-detail.js). Icons are static strings,
+// DOM helpers and icons for the resources page (cad-resources.js) and its
+// preview pop-up (cad-preview-dialog.js). Icons are static strings,
 // the only HTML ever set through innerHTML here.
 
 // Tab icons: one set, 24px, rounded 18px frame, 1.8 stroke; the active tab
