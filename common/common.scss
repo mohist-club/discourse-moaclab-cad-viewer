@@ -1144,13 +1144,6 @@ body.ig-desktop-app .mlcv-pd { top: 52px; }
 body.mlcv-preview-modal {
   overflow: hidden !important;
 
-  &::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: 1050;
-    background: rgb(0 0 0 / 65%);
-  }
 
   .moaclab-cad-viewer-page {
     z-index: 1051;
@@ -1160,7 +1153,9 @@ body.mlcv-preview-modal {
     height: auto !important;
     margin: 0 auto;
     border-radius: 12px !important;
-    box-shadow: 0 12px 48px rgb(0 0 0 / 25%);
+    // the dimmed page behind: a spread shadow, which shows even where the
+    // body's ::before overlay does not (it was not visible on the live site)
+    box-shadow: 0 12px 48px rgb(0 0 0 / 25%), 0 0 0 100vmax rgb(0 0 0 / 65%);
   }
 
   .mlcv-wb-breadcrumb { display: none !important; }
@@ -1177,7 +1172,6 @@ body.mlcv-preview-modal {
 }
 
 body.mlcv-preview-modal.ig-desktop-app {
-  &::before { top: 52px; }
   .moaclab-cad-viewer-page { top: calc(52px + 24px) !important; inset-inline: 24px !important; bottom: 24px !important; }
 }
 
