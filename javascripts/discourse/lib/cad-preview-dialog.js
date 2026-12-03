@@ -9,6 +9,9 @@ import { el, icon } from "./cad-resources-dom";
 // lists them). 3DM is left out: it cannot open under the site's CSP.
 const SHOWN = ["STEP", "IGES", "DXF", "DWG", "GLB", "STL", "OBJ", "FBX", "3MF", "PLY", "USDZ"];
 const MORE = ["GLTF", "DAE", "3DS", "IFC", "VOX", "G-code"];
+// The formats a person can open, each once (GLTF counts with GLB): the
+// resources page header lists and counts these.
+export const PREVIEW_FORMATS = [...SHOWN, ...MORE.filter((name) => name !== "GLTF")];
 
 export default function createPreviewDialog({ t, filePicker, openFile }) {
   let root = null;
