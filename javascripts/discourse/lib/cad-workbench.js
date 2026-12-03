@@ -327,7 +327,7 @@ export default function installCadWorkbench(viewer, options = {}) {
     if(viaFormats){
       if(!options.formatAssets?.formatsScriptUrl){this.setStatus(`${this.text.error} · ${t("formatUnavailable","This format needs the format loader assets")}`,true);}
       else{
-        const result=await loadWithFormats(this,nextFile,ext,buffer||await nextFile.arrayBuffer(),options.formatAssets);
+        const result=await loadWithFormats(this,nextFile,ext,buffer||await nextFile.arrayBuffer(),options.formatAssets,t);
         if(result&&!this.disposed){
           if(result.unit&&result.unit!=="unknown"){sourceUnit=result.unit;unit=result.unit==="m"?"mm":result.unit;}
           if(result.animations?.length){const formats=await loadFormats(options.formatAssets);stopAnimation=installAnimationBar(this,formats,result.object,result.animations,t);}

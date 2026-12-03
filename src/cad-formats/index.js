@@ -149,7 +149,12 @@ async function rhinoObject(buffer, assets) {
   });
   const loader = new Rhino3dmLoader(manager).setLibraryPath("/").setWorkerLimit(1);
   try {
-    const object = await new Promise((resolve, reject) => loader.parse(buffer, resolve, reject));
+    // The decoder worker never answers if rhino3dm fails to start; give up
+    // instead of showing "loading" forever.
+    const object = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("3DM decoder did not respond")), 90000);
+      loader.parse(buffer, (value) => { clearTimeout(timer); resolve(value); }, (error) => { clearTimeout(timer); reject(error); });
+    });
     // Rhino layers can be hidden in the file; points, curves and text are
     // shown but are not parts.
     object.traverse((child) => {

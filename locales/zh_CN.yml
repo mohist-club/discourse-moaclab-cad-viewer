@@ -114,6 +114,7 @@ zh_CN:
     style: "显示"
     measure: "测量"
     info: "信息"
+    rhinoBlocked: "本站的安全策略不允许 Rhino 解析器运行，暂时打不开 3DM。请从 Rhino 导出为 STEP、OBJ 或 GLB 再打开。"
     formatUnavailable: "这种格式需要组件的格式解析文件"
     animation: "动画"
     play: "播放"
