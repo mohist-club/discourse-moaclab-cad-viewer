@@ -6,6 +6,18 @@ import { ACCEPT } from "./cad-formats";
 const PREVIEW_URL = "/viewer?mode=preview";
 
 let pendingFile = null;
+let fromList = false;
+
+// Set when the resources page opens the viewer (a picked file or a card's
+// preview): the viewer then shows as a pop-up over the page instead of
+// replacing it. Cleared once the viewer closes; a reload opens it full page.
+export function setOpenedFromList(value) {
+  fromList = Boolean(value);
+}
+
+export function openedFromList() {
+  return fromList;
+}
 
 // The file picked on the library page, handed to the viewer once it mounts.
 export function takePendingLocalFile() {
@@ -20,6 +32,7 @@ export default function installLibraryActions(api, t) {
   // after, move it here: the initializer listens to popstate and opens the
   // viewer with the pending file (no reload, so the file is kept).
   function goToPreview() {
+    fromList = true;
     const arrived = () => new URLSearchParams(location.search).get("mode") === "preview";
     try {
       api.container.lookup("service:router").transitionTo(PREVIEW_URL)?.catch?.(() => {});
@@ -44,10 +57,15 @@ export default function installLibraryActions(api, t) {
       const file = input.files?.[0];
       input.value = "";
       if (!file) { return; }
-      pendingFile = file;
-      goToPreview();
+      openFile(file);
     });
     return input;
+  }
+
+  // A local file (picked or dropped) opened in the viewer.
+  function openFile(file) {
+    pendingFile = file;
+    goToPreview();
   }
 
   function enhanceLibrary() {
@@ -65,5 +83,6 @@ export default function installLibraryActions(api, t) {
     actions.append(button, input);
   }
   enhanceLibrary.filePicker = filePicker;
+  enhanceLibrary.openFile = openFile;
   return enhanceLibrary;
 }

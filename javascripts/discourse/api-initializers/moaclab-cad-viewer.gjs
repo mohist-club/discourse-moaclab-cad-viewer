@@ -6,7 +6,7 @@ import installDxfPolylines from "../lib/cad-dxf-polylines";
 import { serializeDrawingSvg } from "../lib/cad-svg-snapshot";
 import { installCadFileSnapshot, readUploadResponse, uploadErrorHint } from "../lib/cad-upload-errors";
 import rememberDrawingLibrary, { drawingContext } from "../lib/cad-library-navigation";
-import installLibraryActions, { takePendingLocalFile } from "../lib/cad-library-actions";
+import installLibraryActions, { openedFromList, setOpenedFromList, takePendingLocalFile } from "../lib/cad-library-actions";
 import installLibrarySource from "../lib/cad-library-source";
 import { meshesToGlb } from "../lib/cad-glb-export";
 import installResourcePage from "../lib/cad-resources";
@@ -30,6 +30,26 @@ export default apiInitializer((api) => {
     );
   };
   const isEmbed = () => new URLSearchParams(window.location.search).get("embed") === "1";
+  // Opened from the resources page (online preview, a card's preview): the
+  // viewer shows as a pop-up over that page instead of taking its place.
+  const MODAL_CLASS = "mlcv-preview-modal";
+  const isModal = () => isRoute() && !isEmbed() && openedFromList();
+  const routeClasses = () => {
+    const modal = isModal();
+    document.body.classList.toggle(MODAL_CLASS, modal);
+    document.body.classList.toggle(`${NS}-route`, !modal);
+    document.body.classList.toggle(`${NS}-embed`, isEmbed());
+  };
+  const closeModal = () => {
+    try { api.container.lookup("service:router").transitionTo("/viewer"); }
+    catch { window.location.assign("/viewer"); }
+  };
+  const onModalKey = (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || !document.body.classList.contains(MODAL_CLASS)) return;
+    if (document.fullscreenElement || event.target?.closest?.("input, select, textarea, .mlcv-panel, .mlcv-wb-inspector")) return;
+    closeModal();
+  };
+  document.addEventListener("keydown", onModalKey);
   const state = {
     instance: null,
     opening: null,
@@ -52,7 +72,7 @@ export default apiInitializer((api) => {
   const isLibrary = () => window.location.pathname === "/viewer" && !isRoute();
   const libraryCategoryId = Number(themeSettings.library_category_id ?? 9) || 0;
   const resources = (themeSettings.resources_page ?? true) && libraryCategoryId
-    ? installResourcePage(api, { t, categoryId: libraryCategoryId, filePicker: enhanceLibrary.filePicker })
+    ? installResourcePage(api, { t, categoryId: libraryCategoryId, filePicker: enhanceLibrary.filePicker, openFile: enhanceLibrary.openFile })
     : null;
 
   if (themeSettings.show_sidebar_link ?? false) {
@@ -648,6 +668,19 @@ export default apiInitializer((api) => {
     };
   }
 
+  // The pop-up's close button, last in the viewer's header row.
+  function installModalClose(page) {
+    if (!isModal() || page.querySelector(".mlcv-modal-close")) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "mlcv-modal-close";
+    button.setAttribute("aria-label", t("close", "Close"));
+    button.title = t("close", "Close");
+    button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    button.addEventListener("click", closeModal);
+    page.querySelector(".mlcv-file")?.append(button);
+  }
+
   function syncSidebar(active = isRoute()) {
     if (!(themeSettings.show_sidebar_link ?? false)) return;
     const viewer = document.querySelector(`.sidebar-section-link[data-link-name="${NS}"]`);
@@ -721,8 +754,7 @@ export default apiInitializer((api) => {
       page.innerHTML = `<div id="${NS}-mount" class="${NS}-mount" role="application"><div class="${NS}-boot" role="status"><span aria-hidden="true"></span>${t("loading", "Loading viewer…")}</div></div>`;
       document.body.appendChild(page);
     }
-    document.body.classList.add(`${NS}-route`);
-    document.body.classList.toggle(`${NS}-embed`, isEmbed());
+    routeClasses();
     fitPageToViewport(page);
     try {
       const viewerApi = await loadBundle();
@@ -739,6 +771,7 @@ export default apiInitializer((api) => {
       configureCadPreviewLighting(state.instance);
       installDxfPolylines(state.instance);
       installComposerBridge(page);
+      installModalClose(page);
       installCadWorkbench(state.instance, {
         t,
         formatAssets: formatAssets(themeSettings, {
@@ -780,6 +813,8 @@ export default apiInitializer((api) => {
     state.bridge = null;
     document.body.classList.remove(`${NS}-route`);
     document.body.classList.remove(`${NS}-embed`);
+    document.body.classList.remove(MODAL_CLASS);
+    setOpenedFromList(false);
   }
 
   function reconcile() {
@@ -789,9 +824,9 @@ export default apiInitializer((api) => {
 
   function syncRoute() {
     if (isRoute()) {
-      document.body.classList.add(`${NS}-route`);
-      document.body.classList.toggle(`${NS}-embed`, isEmbed());
-      resources?.unmount();
+      routeClasses();
+      // the pop-up keeps the resources page underneath it
+      if (isModal()) resources?.mount(); else resources?.unmount();
       syncSidebar(true); reconcile();
     } else {
       syncSidebar(false); close();
