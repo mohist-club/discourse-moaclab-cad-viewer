@@ -13,12 +13,14 @@
 // together, tiles appear with the first page, later pages and the model
 // formats fill in after.
 import { getJSON, loadModelTopics } from "./cad-library-source";
+import { setOpenedFromList } from "./cad-library-actions";
 import { rememberPreview } from "./cad-library-navigation";
+import { dragHasFiles } from "./cad-formats";
+import createPreviewDialog from "./cad-preview-dialog";
 import createResourceDetail from "./cad-resources-detail";
-import { el, icon, ICONS } from "./cad-resources-dom";
+import { el, icon } from "./cad-resources-dom";
 import {
-  applyModels, filterResources, listsToResources, readState, resourceContributors,
-  resourceStats, textTileColor, writeState,
+  applyModels, filterResources, listsToResources, readState, resourceStats, writeState,
 } from "./cad-resources-data";
 
 const BODY_CLASS = "mlcv-resources-on";
@@ -43,7 +45,7 @@ function writeStore(categoryId, data) {
   } catch { /* storage full or disabled: the page still works, just without the head start */ }
 }
 
-export default function installResourcePage(api, { t, categoryId, filePicker }) {
+export default function installResourcePage(api, { t, categoryId, filePicker, openFile }) {
   let root = null;
   let state = readState("");
   let data = null; // { category, items, complete }
@@ -51,6 +53,14 @@ export default function installResourcePage(api, { t, categoryId, filePicker }) 
   let failed = false;
   let restoreScroll = true;
   const detail = createResourceDetail({ t });
+  const dialog = createPreviewDialog({ t, filePicker, openFile });
+  // files dragged onto the page open the preview pop-up, already in its
+  // "release to open" state
+  const onPageDrag = (event) => {
+    if (!root?.isConnected || dialog.isOpen() || !dragHasFiles(event)) { return; }
+    event.preventDefault();
+    dialog.open({ dragging: true });
+  };
   const wide = () => window.matchMedia?.("(min-width: 768px)").matches ?? true;
 
   // ---- data -----------------------------------------------------------------
@@ -144,35 +154,21 @@ export default function installResourcePage(api, { t, categoryId, filePicker }) 
     if (!data) {
       head.replaceChildren(
         el("h1", { text: name }),
-        el("div", { class: "mlcv-res__skeleton-line", style: "width: 260px" }),
-        el("div", { class: "mlcv-res__skeleton-line", style: "width: 150px" }),
-        el("div", { class: "mlcv-res__skeleton-line", style: "width: 90%" }),
+        el("div", { class: "mlcv-res__skeleton-line", style: "width: 420px" }),
+        el("div", { class: "mlcv-res__skeleton-line", style: "width: 240px" }),
       );
       return;
     }
     const stats = resourceStats(data.items);
-    const people = resourceContributors(data.items);
-    const stat = (value, label) => el("li", {}, [el("b", { text: String(value) }), el("span", { text: label })]);
-    const shown = people.slice(0, 2).map((person) => person.username);
-    const rest = Math.max(0, people.length - shown.length);
+    const stat = (value, label) => el("li", {}, [el("b", { text: String(value) }), el("span", { text: ` ${label}` })]);
     head.replaceChildren(
       el("h1", { text: name }),
+      data.category.description ? el("p", { class: "mlcv-res__desc", text: data.category.description }) : null,
       el("ul", { class: "mlcv-res__stats" }, [
         stat(stats.resources, t("statResources", "resources")),
         stat(stats.formats, t("statFormats", "formats")),
         stat(stats.contributors, t("statContributors", "contributors")),
       ]),
-      el("div", { class: "mlcv-res__bio" }, [
-        el("div", { class: "mlcv-res__bio-label", text: t("resourcesSubtitle", "Drawings · models · tool files") }),
-        data.category.description ? el("p", { text: data.category.description }) : null,
-        data.category.aboutUrl ? el("a", { class: "mlcv-res__bio-link", href: data.category.aboutUrl }, [icon("link"), el("span", { text: t("aboutResources", "About this section") })]) : null,
-      ]),
-      people.length ? el("div", { class: "mlcv-res__people" }, [
-        el("span", { class: "mlcv-res__faces", "aria-hidden": "true" }, people.slice(0, 3).map((person) => person.avatar
-          ? el("img", { src: person.avatar, alt: "", loading: "lazy" })
-          : el("span", { text: person.username.charAt(0).toUpperCase() }))),
-        el("span", { text: `${t("contributorsInclude", "Contributors include")} ${shown.join(t("listSeparator", ", "))}${rest ? ` +${rest}` : ""}` }),
-      ]) : null,
     );
   }
 
@@ -184,54 +180,56 @@ export default function installResourcePage(api, { t, categoryId, filePicker }) 
     });
   }
 
-  function tile(item) {
+  // One resource as a card: the picture (or the file type) with its format
+  // and a 3D mark, the title, then author, likes and replies. The picture and
+  // title open the post (desktop: the post pop-up); "Online preview" on hover
+  // opens the model in the viewer.
+  function card(item) {
     const label = [item.title, item.format, item.username && `@${item.username}`].filter(Boolean).join(" · ");
-    const link = el("a", {
-      class: "mlcv-res__link",
-      href: item.url,
-      "aria-label": label,
-      onclick: (event) => {
-        // desktop: Instagram's post pop-up; modified clicks and phones open the topic
-        if (wide() && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-          event.preventDefault();
-          detail.open(item, event.currentTarget);
-          return;
-        }
-        rememberScroll();
-      },
-    });
-    if (item.image) {
-      link.append(el("img", { src: item.image, alt: "", loading: "lazy", decoding: "async" }));
-    } else {
-      link.append(el("span", { class: "mlcv-res__text", style: `background-color: ${textTileColor(item.id)}` }, [
-        el("span", { class: "mlcv-res__text-title", text: item.title }),
-        item.username ? el("span", { class: "mlcv-res__text-author", text: `@${item.username}` }) : null,
-      ]));
-    }
-    const count = (name, value, text) => el("span", { title: text }, [icon(name), el("span", { text: String(value) })]);
-    const overlay = el("span", { class: "mlcv-res__overlay", "aria-hidden": "true" }, [
-      el("span", { class: "mlcv-res__overlay-title", text: item.title }),
-      el("span", { class: "mlcv-res__counts" }, [
-        count("heart", item.likes, t("likes", "Likes")),
-        count("reply", item.replies, t("replies", "Replies")),
-        count("eye", item.views, t("views", "Views")),
-      ]),
-      item.username ? el("span", { class: "mlcv-res__overlay-author", text: `@${item.username}` }) : null,
+    const openPost = (event) => {
+      // desktop: Instagram's post pop-up; modified clicks and phones open the topic
+      if (wide() && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+        event.preventDefault();
+        detail.open(item, event.currentTarget);
+        return;
+      }
+      rememberScroll();
+    };
+    const thumb = el("a", { class: "mlcv-res__thumb", href: item.url, "aria-label": label, onclick: openPost },
+      item.image
+        ? [el("img", { src: item.image, alt: "", loading: "lazy", decoding: "async" })]
+        : [el("span", { class: "mlcv-res__file", "aria-hidden": "true" }, [
+          icon("file", "mlcv-res__file-icon"),
+          el("span", { class: item.format ? "mlcv-res__file-format" : "mlcv-res__file-title", text: item.format || item.title }),
+        ])]);
+    const marks = el("span", { class: "mlcv-res__marks", "aria-hidden": "true" }, [
+      item.pinned ? el("span", { class: "mlcv-res__mark" }, [icon("pin")]) : null,
+      item.format ? el("span", { class: "mlcv-res__mark mlcv-res__mark--format", text: item.format }) : null,
     ]);
-    const badges = item.pinned || item.format ? el("span", { class: "mlcv-res__badges", "aria-hidden": "true" }, [
-      item.pinned ? icon("pin", "mlcv-res__badge-icon") : null,
-      item.format ? el("span", { class: "mlcv-res__badge-format", text: item.format }) : null,
-    ]) : null;
+    const cube = item.previewUrl ? el("span", { class: "mlcv-res__mark mlcv-res__mark--3d", title: t("preview3d", "3D preview"), "aria-hidden": "true" }, [icon("cube3d")]) : null;
     const preview = item.previewUrl ? el("a", {
       class: "mlcv-res__preview",
       href: item.previewUrl,
-      "aria-label": `${t("preview3d", "3D preview")}: ${item.title}`,
+      "aria-label": `${t("onlinePreview", "Online preview")}: ${item.title}`,
       onclick: () => {
         rememberScroll();
+        setOpenedFromList(true);
         rememberPreview({ href: new URL(item.previewUrl, location.origin).href, topic_url: item.url, title: item.title, username: item.username });
       },
-    }, [icon("rotate"), el("span", { text: t("preview3d", "3D preview") })]) : null;
-    return el("article", { class: `mlcv-res__tile${item.image ? "" : " mlcv-res__tile--text"}`, "data-topic-id": item.id }, [link, badges, overlay, preview]);
+    }, [icon("cube3d"), el("span", { text: t("onlinePreview", "Online preview") })]) : null;
+    const count = (name, value, text) => el("span", { class: "mlcv-res__count", title: text }, [icon(name), el("span", { text: String(value) })]);
+    return el("article", { class: "mlcv-res__card", "data-topic-id": item.id }, [
+      el("div", { class: "mlcv-res__media" }, [thumb, marks, cube, preview]),
+      el("a", { class: "mlcv-res__title", href: item.url, tabindex: "-1", onclick: openPost, text: item.title }),
+      el("div", { class: "mlcv-res__meta" }, [
+        item.avatar
+          ? el("img", { class: "mlcv-res__face", src: item.avatar, alt: "", loading: "lazy" })
+          : el("span", { class: "mlcv-res__face", "aria-hidden": "true", text: (item.username || "?").charAt(0).toUpperCase() }),
+        el("span", { class: "mlcv-res__author", text: item.username || "" }),
+        count("heartLine", item.likes, t("likes", "Likes")),
+        count("replyLine", item.replies, t("replies", "Replies")),
+      ]),
+    ]);
   }
 
   function renderGrid() {
@@ -248,12 +246,16 @@ export default function installResourcePage(api, { t, categoryId, filePicker }) 
     }
     if (!data) {
       grid.setAttribute("aria-busy", "true");
-      grid.replaceChildren(...Array.from({ length: SKELETON_TILES }, () => el("span", { class: "mlcv-res__tile mlcv-res__tile--skeleton", "aria-hidden": "true" })));
+      grid.replaceChildren(...Array.from({ length: SKELETON_TILES }, () => el("span", { class: "mlcv-res__card mlcv-res__card--skeleton", "aria-hidden": "true" }, [
+        el("span", { class: "mlcv-res__thumb" }),
+        el("span", { class: "mlcv-res__skeleton-line", style: "width: 70%" }),
+        el("span", { class: "mlcv-res__skeleton-line", style: "width: 45%" }),
+      ])));
       status.replaceChildren();
       return;
     }
     const items = filterResources(data.items, state);
-    grid.replaceChildren(...items.map(tile));
+    grid.replaceChildren(...items.map(card));
     grid.setAttribute("aria-busy", data.complete ? "false" : "true");
     status.replaceChildren(items.length || !data.complete ? "" : el("span", { text: t("resourcesEmpty", "Nothing here yet.") }));
     if (restoreScroll && items.length) {
@@ -273,34 +275,27 @@ export default function installResourcePage(api, { t, categoryId, filePicker }) 
   // ---- skeleton ---------------------------------------------------------------
   function build() {
     const tabs = [
-      ["all", "tabAll", t("tabAll", "All")],
-      ["share", "tabShare", t("tabShare", "Shared")],
-      ["download", "tabDownload", t("tabDownload", "Downloads")],
-      ["other", "tabOther", t("tabOther", "Other")],
+      ["all", t("tabAll", "All")],
+      ["share", t("tabShare", "Shared")],
+      ["download", t("tabDownload", "Downloads")],
+      ["other", t("tabOther", "Other")],
     ];
-    const picker = filePicker();
     return el("section", { class: "mlcv-res", "aria-label": t("resources", "Resources") }, [
-      el("header", { class: "mlcv-res__head" }, [
-        el("div", { class: "mlcv-res__avatar" }, [
-          el("span", { class: "mlcv-res__ring", "aria-hidden": "true" }),
-          el("span", { class: "mlcv-res__avatar-core" }, [el("span", { class: "mlcv-res__cube", html: ICONS.cubeRainbow })]),
-        ]),
-        el("div", { class: "mlcv-res__info" }),
-      ]),
+      el("header", { class: "mlcv-res__head" }, [el("div", { class: "mlcv-res__info" })]),
       el("div", { class: "mlcv-res__actions" }, [
-        el("a", { class: "mlcv-res__btn mlcv-res__btn--primary", href: `/new-topic?category_id=${categoryId}`, text: t("publishResource", "Publish") }),
-        // a <label> opens its file input natively, in every browser
-        el("label", { class: "mlcv-res__btn", tabindex: "0", role: "button", onkeydown: (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); picker.click(); } } }, [
-          el("span", { text: t("previewLocalFile", "Preview") }),
-          picker,
+        el("button", { type: "button", class: "mlcv-res__btn mlcv-res__btn--primary", onclick: () => dialog.open() }, [
+          icon("cube3d"), el("span", { text: t("onlinePreview", "Online preview") }),
+        ]),
+        el("a", { class: "mlcv-res__btn", href: `/new-topic?category_id=${categoryId}` }, [
+          icon("share"), el("span", { text: t("shareInPost", "Share in a post") }),
         ]),
       ]),
       el("div", { class: "mlcv-res__tabs", role: "tablist", "aria-label": t("resourceTypes", "Resource types") },
-        tabs.map(([id, iconName, label]) => el("button", {
+        tabs.map(([id, label]) => el("button", {
           type: "button", role: "tab", class: "mlcv-res__tab", "data-tab": id,
-          "aria-label": label, title: label,
           onclick: () => setTab(id),
-        }, [icon(iconName)]))),
+          text: label,
+        }))),
       el("div", { class: "mlcv-res__grid", "aria-live": "polite", "aria-busy": "true" }),
       el("div", { class: "mlcv-res__status", role: "status" }),
     ]);
@@ -324,11 +319,14 @@ export default function installResourcePage(api, { t, categoryId, filePicker }) 
     root = build();
     if (library) { library.before(root); } else { outlet.append(root); }
     document.body.classList.add(BODY_CLASS);
+    document.addEventListener("dragenter", onPageDrag);
     start();
   }
 
   function unmount() {
     detail.close();
+    dialog.close({ restoreFocus: false });
+    document.removeEventListener("dragenter", onPageDrag);
     root?.remove();
     root = null;
     document.body.classList.remove(BODY_CLASS);
