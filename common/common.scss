@@ -1172,8 +1172,11 @@ body.mlcv-preview-modal.ig-desktop-app {
 }
 
 // the header row's buttons share one height (the file label was 2.5px taller)
+// and one line (Discourse gives every label a bottom margin, which lifted
+// the file label 3px)
 .moaclab-cad-viewer-mount.mlcv-workbench .mlcv-file > :is(.mlcv-open, .mlcv-wb-topic, .mlcv-post, .mlcv-wb-button, .mlcv-modal-close) {
   flex: none;
+  margin: 0;
   box-sizing: border-box;
   height: 34px;
   min-height: 34px;
