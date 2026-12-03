@@ -771,7 +771,6 @@ export default apiInitializer((api) => {
       configureCadPreviewLighting(state.instance);
       installDxfPolylines(state.instance);
       installComposerBridge(page);
-      installModalClose(page);
       installCadWorkbench(state.instance, {
         t,
         formatAssets: formatAssets(themeSettings, {
@@ -784,6 +783,8 @@ export default apiInitializer((api) => {
         onFile: (file, remote) => state.bridge?.setFile(file, remote),
         onFileError: () => state.bridge?.clearFile(),
       });
+      // after the workbench, so the close button ends the header row (right of fullscreen)
+      installModalClose(page);
       installCadFileSnapshot(state.instance, () => state.loadingRouteFile, t, () => state.bridge?.clearFile());
       await loadInitialFile();
       return true;

@@ -1171,6 +1171,16 @@ body.mlcv-preview-modal.ig-desktop-app {
   .moaclab-cad-viewer-page { top: calc(52px + 24px) !important; inset-inline: 24px !important; bottom: 24px !important; }
 }
 
+// the header row's buttons share one height (the file label was 2.5px taller)
+.moaclab-cad-viewer-mount.mlcv-workbench .mlcv-file > :is(.mlcv-open, .mlcv-wb-topic, .mlcv-post, .mlcv-wb-button, .mlcv-modal-close) {
+  flex: none;
+  box-sizing: border-box;
+  height: 34px;
+  min-height: 34px;
+  max-height: 34px;
+  line-height: 20px;
+}
+
 .mlcv-modal-close {
   display: inline-flex;
   align-items: center;
