@@ -261,6 +261,23 @@ export function boundsOf(object) {
 
 // The resources page's online preview: a local file it can open (3DM cannot
 // open under the site's CSP).
+// The desktop client's own file panel (client 0.1.9+), which filters by
+// format: macOS's panel for <input type="file"> ignores the accept list there.
+export function nativeFilePicker() {
+  const app = typeof window !== "undefined" ? window.moaclabDesktop : null;
+  return typeof app?.pickFile === "function" ? app : null;
+}
+
+// Pick a file the viewer can open with the client's panel. Resolves to a
+// File, or null when cancelled; rejects when the client refuses the file.
+export function pickPreviewFile(t) {
+  return nativeFilePicker().pickFile({
+    title: t("chooseFromComputer", "Choose from computer"),
+    label: t("supportedFormats", "Supported formats"),
+    extensions: ALL_EXTENSIONS.filter((ext) => ext !== "3dm"),
+  });
+}
+
 export function canPreview(file) {
   return Boolean(file) && VIEWABLE_RE.test(fileExtension(file.name)) && fileExtension(file.name) !== "3dm";
 }
