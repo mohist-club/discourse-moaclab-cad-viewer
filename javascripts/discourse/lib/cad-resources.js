@@ -16,11 +16,11 @@ import { getJSON, loadModelTopics } from "./cad-library-source";
 import { setOpenedFromList } from "./cad-library-actions";
 import { rememberPreview } from "./cad-library-navigation";
 import { dragHasFiles } from "./cad-formats";
-import createPreviewDialog from "./cad-preview-dialog";
+import createPreviewDialog, { PREVIEW_FORMATS } from "./cad-preview-dialog";
 import createResourceDetail from "./cad-resources-detail";
 import { el, icon } from "./cad-resources-dom";
 import {
-  applyModels, filterResources, listsToResources, readState, resourceStats, writeState,
+  applyModels, filterResources, formatKind, listsToResources, popularResources, readState, resourceStats, writeState,
 } from "./cad-resources-data";
 
 const BODY_CLASS = "mlcv-resources-on";
@@ -160,16 +160,60 @@ export default function installResourcePage(api, { t, categoryId, filePicker, op
       return;
     }
     const stats = resourceStats(data.items);
-    const stat = (value, label) => el("li", {}, [el("b", { text: String(value) }), el("span", { text: ` ${label}` })]);
+    const stat = (value, label) => el("li", {}, [el("b", { text: String(value) }), el("span", { text: label })]);
+    renderFeatured();
     head.replaceChildren(
+      el("span", { class: "mlcv-res__kicker", text: t("popularDrawings", "Popular drawings") }),
       el("h1", { text: name }),
       data.category.description ? el("p", { class: "mlcv-res__desc", text: data.category.description }) : null,
       el("ul", { class: "mlcv-res__stats" }, [
         stat(stats.resources, t("statResources", "resources")),
-        stat(stats.formats, t("statFormats", "formats")),
+        stat(PREVIEW_FORMATS.length, t("statFormats", "formats")),
         stat(stats.contributors, t("statContributors", "contributors")),
       ]),
     );
+  }
+
+  // Three most liked drawings (ones with a picture first) as cards in the band.
+  function renderFeatured() {
+    const box = root.querySelector(".mlcv-res__featured");
+    if (!box) { return; }
+    const picks = popularResources(data.items, 3);
+    box.hidden = !picks.length;
+    box.replaceChildren(...picks.map((item) => {
+      const kind = formatKind(item.format);
+      return el("a", {
+        class: "mlcv-res__feat",
+        href: item.url,
+        onclick: (event) => {
+          if (wide() && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+            event.preventDefault();
+            detail.open(item, event.currentTarget);
+            return;
+          }
+          rememberScroll();
+        },
+      }, [
+        el("span", { class: `mlcv-res__feat-thumb${item.image ? "" : ` is-${kind}`}` }, [
+          item.image
+            ? el("img", { src: item.image, alt: "", loading: "lazy", decoding: "async" })
+            : icon("cube3d", "mlcv-res__feat-icon"),
+          item.format ? el("span", { class: `mlcv-res__fmt is-${kind}`, text: item.format }) : null,
+        ]),
+        el("span", { class: "mlcv-res__feat-title", text: item.title }),
+        el("span", { class: "mlcv-res__feat-meta", text: [item.username, item.likes ? `♥ ${item.likes}` : ""].filter(Boolean).join(" · ") }),
+      ]);
+    }));
+  }
+
+  function formatStrip() {
+    const chips = PREVIEW_FORMATS.map((name) => el("span", { class: `mlcv-res__fmt is-${formatKind(name)}`, text: name }));
+    const legend = [["cad", t("formatKindCad", "3D CAD")], ["drawing", t("formatKindDrawing", "2D drawings")], ["mesh", t("formatKindMesh", "Meshes")], ["cnc", t("formatKindCnc", "Toolpaths")]]
+      .map(([kind, label]) => el("span", { class: `is-${kind}` }, [el("i", { "aria-hidden": "true" }), el("span", { text: label })]));
+    return el("div", { class: "mlcv-res__formats" }, [
+      el("div", { class: "mlcv-res__formats-list", "aria-label": t("supportedFormats", "Supported formats") }, chips),
+      el("div", { class: "mlcv-res__formats-legend" }, legend),
+    ]);
   }
 
   function renderTabs() {
@@ -278,18 +322,26 @@ export default function installResourcePage(api, { t, categoryId, filePicker, op
       ["all", t("tabAll", "All")],
       ["share", t("tabShare", "Shared")],
       ["download", t("tabDownload", "Downloads")],
-      ["other", t("tabOther", "Other")],
     ];
     return el("section", { class: "mlcv-res", "aria-label": t("resources", "Resources") }, [
-      el("header", { class: "mlcv-res__head" }, [el("div", { class: "mlcv-res__info" })]),
-      el("div", { class: "mlcv-res__actions" }, [
-        el("button", { type: "button", class: "mlcv-res__btn mlcv-res__btn--primary", onclick: () => dialog.open() }, [
-          icon("cube3d"), el("span", { text: t("onlinePreview", "Online preview") }),
+      // A gradient band: introduction, numbers and the two buttons on the
+      // left, the most liked drawings as three cards on the right; the
+      // formats the viewer opens, coloured by kind, underneath.
+      el("header", { class: "mlcv-res__head" }, [
+        el("div", { class: "mlcv-res__intro" }, [
+          el("div", { class: "mlcv-res__info" }),
+          el("div", { class: "mlcv-res__actions" }, [
+            el("button", { type: "button", class: "mlcv-res__btn mlcv-res__btn--primary", onclick: () => dialog.open() }, [
+              icon("cube3d"), el("span", { text: t("onlinePreview", "Online preview") }),
+            ]),
+            el("a", { class: "mlcv-res__btn", href: `/new-topic?category_id=${categoryId}` }, [
+              icon("share"), el("span", { text: t("shareInPost", "Share in a post") }),
+            ]),
+          ]),
         ]),
-        el("a", { class: "mlcv-res__btn", href: `/new-topic?category_id=${categoryId}` }, [
-          icon("share"), el("span", { text: t("shareInPost", "Share in a post") }),
-        ]),
+        el("div", { class: "mlcv-res__featured", "aria-label": t("popularDrawings", "Popular drawings") }),
       ]),
+      formatStrip(),
       el("div", { class: "mlcv-res__tabs", role: "tablist", "aria-label": t("resourceTypes", "Resource types") },
         tabs.map(([id, label]) => el("button", {
           type: "button", role: "tab", class: "mlcv-res__tab", "data-tab": id,

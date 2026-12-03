@@ -4,7 +4,8 @@
 
 export const MODEL_FORMATS = ["STEP", "STP", "IGES", "IGS", "GLB", "GLTF", "STL", "OBJ"];
 export const DRAWING_FORMATS = ["DXF", "DWG"];
-export const TABS = ["all", "share", "download", "other"];
+// Topics of kind "other" show under All only (2026-12-03: no Other tab).
+export const TABS = ["all", "share", "download"];
 
 // Tags that put a topic in a tab on purpose; other topics are sorted by what
 // they contain (see resourceKind).
@@ -107,6 +108,20 @@ export function resourceStats(items) {
     formats: new Set(items.map((item) => item.format).filter(Boolean)).size,
     contributors: new Set(items.map((item) => item.username).filter(Boolean)).size,
   };
+}
+
+// The most liked resources, ones with a picture first, for the header band.
+export function popularResources(items, count = 3) {
+  return [...items]
+    .filter((item) => !item.pinned)
+    .sort((a, b) => Number(Boolean(b.image)) - Number(Boolean(a.image)) || b.likes - a.likes || b.replies - a.replies)
+    .slice(0, count);
+}
+
+// Format chip colour: 3D CAD, 2D drawing, mesh or toolpath.
+const FORMAT_KINDS = { STEP: "cad", STP: "cad", IGES: "cad", IGS: "cad", "3DM": "cad", IFC: "cad", DWG: "drawing", DXF: "drawing", "G-CODE": "cnc", GCODE: "cnc", NC: "cnc" };
+export function formatKind(format) {
+  return FORMAT_KINDS[String(format || "").toUpperCase()] || "mesh";
 }
 
 // Authors with the most resources first, for the "contributors include" row.
