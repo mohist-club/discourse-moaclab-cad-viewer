@@ -10,7 +10,7 @@ import installLibraryActions, { lastLocalFile, openedFromList, setOpenedFromList
 import installLibrarySource from "../lib/cad-library-source";
 import { meshesToGlb } from "../lib/cad-glb-export";
 import installResourcePage from "../lib/cad-resources";
-import { VIEWABLE_RE, formatAssets } from "../lib/cad-formats";
+import { VIEWABLE_RE, canPreview, formatAssets, nativeFilePicker, pickPreviewFile } from "../lib/cad-formats";
 
 export default apiInitializer((api) => {
   const NS = "moaclab-cad-viewer";
@@ -53,6 +53,20 @@ export default apiInitializer((api) => {
     closeModal();
   };
   document.addEventListener("keydown", onModalKey);
+  // The viewer's own 打开模型 in the desktop client: the client's file panel,
+  // which filters by format (the page's own panel does not on macOS).
+  document.addEventListener("click", (event) => {
+    const label = event.target?.closest?.(`#${NS}-page label.mlcv-open`);
+    if (!label || !nativeFilePicker() || !state.instance) return;
+    event.preventDefault();
+    const refuse = () => setViewerRouteStatus(t("unsupportedFile", "This file type cannot be previewed."), true);
+    pickPreviewFile(t).then((file) => {
+      if (!file || !state.instance) return;
+      if (!canPreview(file)) { refuse(); return; }
+      showModelTitle(file.name);
+      state.instance.loadFile(file);
+    }, refuse);
+  }, true);
   const state = {
     instance: null,
     opening: null,

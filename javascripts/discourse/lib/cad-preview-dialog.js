@@ -2,7 +2,7 @@
 // file dragged in or picked with the system dialog, then hands it to the
 // viewer (openFile). Nothing is uploaded here: the viewer opens the file in
 // the browser, and sharing it is a separate step there.
-import { canPreview, dragHasFiles } from "./cad-formats";
+import { canPreview, dragHasFiles, nativeFilePicker, pickPreviewFile } from "./cad-formats";
 import { el, icon } from "./cad-resources-dom";
 
 // Format chips: the common ones by name, the rest folded into "+N" (its title
@@ -46,13 +46,34 @@ export default function createPreviewDialog({ t, filePicker, openFile }) {
 
   function build() {
     const picker = filePicker();
-    // the picker opens the viewer itself; the pop-up only has to go away
-    picker.addEventListener("change", () => close({ restoreFocus: false }), { capture: true });
+    // The picker opens the viewer itself; the pop-up only has to go away.
+    // A file it cannot preview stays here with a message instead: the
+    // desktop client's macOS file panel ignores the input's accept list, so
+    // any file can be picked there.
+    picker.addEventListener("change", (event) => {
+      const file = picker.files?.[0];
+      if (file && !canPreview(file)) {
+        event.stopImmediatePropagation();
+        picker.value = "";
+        showError(t("unsupportedFile", "This file type cannot be previewed."));
+        return;
+      }
+      close({ restoreFocus: false });
+    }, { capture: true });
     title = el("strong", { class: "mlcv-pd__title" });
     hint = el("p", { class: "mlcv-pd__error", role: "alert", hidden: true });
     const chips = [...SHOWN.map((name) => el("span", { class: "mlcv-pd__chip", text: name })),
       el("span", { class: "mlcv-pd__chip", text: `+${MORE.length}`, title: MORE.join(" / ") })];
-    zone = el("label", { class: "mlcv-pd__zone" }, [
+    zone = el("label", {
+      class: "mlcv-pd__zone",
+      // in the desktop client, its own panel (it filters by format)
+      onclick: (event) => {
+        if (!nativeFilePicker()) { return; }
+        event.preventDefault();
+        showError("");
+        pickPreviewFile(t).then(take, () => showError(t("unsupportedFile", "This file type cannot be previewed.")));
+      },
+    }, [
       el("span", { class: "mlcv-pd__zone-icon", "aria-hidden": "true" }, [icon("upload")]),
       title,
       el("span", { class: "mlcv-pd__choose", text: t("chooseFromComputer", "Choose from computer") }),
