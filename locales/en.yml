@@ -89,6 +89,7 @@ en:
     shareHint: "Shares a view-only 3D mesh (2D drawings: a picture). The source file stays on your computer."
     privateSource: "Also keep the source privately"
     privateSourceHint: "The original file is stored on the server. Only administrators can download it; everyone else sees the shared mesh."
+    shareOptions: "Share options"
     privateSourceOnly: "Only visible to people allowed to download source files"
     downloadSource: "Download source file"
     uploadingSource: "Saving source…"
