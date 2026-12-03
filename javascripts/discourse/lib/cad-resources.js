@@ -216,7 +216,7 @@ export default function installResourcePage(api, { t, categoryId, filePicker, op
 
   // One resource as a card: the picture (or the file type) with its format
   // and a 3D mark, the title, then author, likes and replies. The picture and
-  // title open the post (desktop: the post pop-up); "Online preview" on hover
+  // title open the topic; "Online preview" on hover
   // opens the model in the viewer.
   function card(item) {
     const label = [item.title, item.format, item.username && `@${item.username}`].filter(Boolean).join(" · ");
