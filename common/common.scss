@@ -10,7 +10,7 @@ body.moaclab-cad-viewer-embed>:not(#moaclab-cad-viewer-page):not(script):not(sty
 body.moaclab-cad-viewer-route #main-outlet-wrapper{width:100%!important;max-width:none!important}
 body.moaclab-cad-viewer-route #main-outlet{box-sizing:border-box;height:calc(100dvh - var(--header-offset,64px));min-height:0;overflow:hidden;padding:0!important;margin:0!important;width:100%!important;max-width:none!important}
 body.moaclab-cad-viewer-embed #main-outlet{height:100dvh!important}
-body.moaclab-cad-viewer-route #main-outlet>:not(#moaclab-cad-viewer-page){display:none!important}
+body.moaclab-cad-viewer-route #main-outlet>:not(#moaclab-cad-viewer-page,.ig-app-toolbar,.ig-app-sidehead){display:none!important}
 .moaclab-cad-viewer-page{position:fixed;z-index:3;left:var(--mlcv-page-left,0);right:0;top:var(--mlcv-page-top,var(--header-offset,64px));bottom:0;width:auto;height:auto;min-height:0;margin:0;overflow:hidden;border-radius:var(--d-border-radius-large,var(--d-border-radius,14px)) var(--d-border-radius-large,var(--d-border-radius,14px)) 0 0;background:var(--primary-very-low,#edf5fc)}
 .moaclab-cad-viewer-mount{width:100%;height:100%;min-height:0;margin:0;overflow:hidden;border-radius:inherit}
 .moaclab-cad-viewer-boot{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:100%;color:var(--primary-medium,#747a81);font-size:14px;letter-spacing:.02em}.moaclab-cad-viewer-boot span{width:9px;height:9px;border-radius:50%;background:var(--tertiary,#e33a22);box-shadow:0 0 0 0 color-mix(in srgb,var(--tertiary,#e33a22) 32%,transparent);animation:mlcv-boot-pulse 1s ease-out infinite}@keyframes mlcv-boot-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--tertiary,#e33a22) 38%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
@@ -1164,6 +1164,16 @@ body.mlcv-preview-modal {
   }
 
   .mlcv-wb-breadcrumb { display: none !important; }
+}
+
+// desktop client, full page (a client tab): below the tab bar and beside the
+// client sidebar (--d-sidebar-width is 0 when the sidebar is hidden). The
+// page measures itself from #main-outlet, which the client pads instead.
+@media (min-width: 768px) {
+  body.moaclab-cad-viewer-route.ig-desktop-app:not(.moaclab-cad-viewer-embed) .moaclab-cad-viewer-page {
+    top: 52px !important;
+    left: var(--d-sidebar-width, 0px) !important;
+  }
 }
 
 body.mlcv-preview-modal.ig-desktop-app {
