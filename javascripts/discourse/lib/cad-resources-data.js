@@ -110,20 +110,6 @@ export function resourceStats(items) {
   };
 }
 
-// The most liked resources, ones with a picture first, for the header band.
-export function popularResources(items, count = 3) {
-  return [...items]
-    .filter((item) => !item.pinned)
-    .sort((a, b) => Number(Boolean(b.image)) - Number(Boolean(a.image)) || b.likes - a.likes || b.replies - a.replies)
-    .slice(0, count);
-}
-
-// Format chip colour: 3D CAD, 2D drawing, mesh or toolpath.
-const FORMAT_KINDS = { STEP: "cad", STP: "cad", IGES: "cad", IGS: "cad", "3DM": "cad", IFC: "cad", DWG: "drawing", DXF: "drawing", "G-CODE": "cnc", GCODE: "cnc", NC: "cnc" };
-export function formatKind(format) {
-  return FORMAT_KINDS[String(format || "").toUpperCase()] || "mesh";
-}
-
 // Authors with the most resources first, for the "contributors include" row.
 export function resourceContributors(items) {
   const byName = new Map();
