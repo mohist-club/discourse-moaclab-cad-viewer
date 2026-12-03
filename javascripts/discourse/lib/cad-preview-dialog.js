@@ -46,8 +46,20 @@ export default function createPreviewDialog({ t, filePicker, openFile }) {
 
   function build() {
     const picker = filePicker();
-    // the picker opens the viewer itself; the pop-up only has to go away
-    picker.addEventListener("change", () => close({ restoreFocus: false }), { capture: true });
+    // The picker opens the viewer itself; the pop-up only has to go away.
+    // A file it cannot preview stays here with a message instead: the
+    // desktop client's macOS file panel ignores the input's accept list, so
+    // any file can be picked there.
+    picker.addEventListener("change", (event) => {
+      const file = picker.files?.[0];
+      if (file && !canPreview(file)) {
+        event.stopImmediatePropagation();
+        picker.value = "";
+        showError(t("unsupportedFile", "This file type cannot be previewed."));
+        return;
+      }
+      close({ restoreFocus: false });
+    }, { capture: true });
     title = el("strong", { class: "mlcv-pd__title" });
     hint = el("p", { class: "mlcv-pd__error", role: "alert", hidden: true });
     const chips = [...SHOWN.map((name) => el("span", { class: "mlcv-pd__chip", text: name })),
