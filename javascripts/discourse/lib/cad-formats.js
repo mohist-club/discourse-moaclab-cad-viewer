@@ -258,3 +258,14 @@ export function boundsOf(object) {
   if (!Number.isFinite(min[0])) { return null; }
   return { min: { x: min[0], y: min[1], z: min[2] }, max: { x: max[0], y: max[1], z: max[2] } };
 }
+
+// The resources page's online preview: a local file it can open (3DM cannot
+// open under the site's CSP).
+export function canPreview(file) {
+  return Boolean(file) && VIEWABLE_RE.test(fileExtension(file.name)) && fileExtension(file.name) !== "3dm";
+}
+
+// True while a drag carries files (not text or a link from the page).
+export function dragHasFiles(event) {
+  return Array.from(event.dataTransfer?.types || []).includes("Files");
+}

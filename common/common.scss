@@ -494,13 +494,14 @@ body.moaclab-cad-viewer-route .sidebar-section-link[data-link-name="moaclab-cad-
 }
 
 // =========================================================
-// Resources page (resources_page setting, cad-resources.js): /viewer as an
-// Instagram profile of the library category, laid out like instagram.com's
-// 2026 desktop profile: avatar beside name, counts and bio; a full-width row
-// of buttons; highlight circles; icon-only tabs; a 4-column grid of 3:4
-// tiles (3 columns on narrower screens). The plugin's list, when it renders
-// one, stays in the DOM but hidden. --ig-* colours come from the Instagram
-// theme, with Discourse colours as the fallback for other themes.
+// Resources page (resources_page setting, cad-resources.js): /viewer as the
+// library category's drawings page. A centred title, one line of
+// description and the counts; two buttons (online preview, share in a
+// post); text tabs; a grid of cards (picture, title, author, likes,
+// replies): 4 columns on wide screens and in the desktop client, 3 on
+// narrower ones, 2 on phones. The plugin's list, when it renders one, stays
+// in the DOM but hidden. --ig-* colours come from the Instagram theme, with
+// Discourse colours as the fallback for other themes.
 // =========================================================
 body.mlcv-resources-on .moaclab-cad-library {
   display: none !important;
@@ -511,30 +512,26 @@ body.mlcv-resources-on .moaclab-cad-library {
   --mlcv-res-muted: var(--ig-muted, var(--primary-medium));
   --mlcv-res-line: var(--ig-border, var(--primary-low));
   --mlcv-res-pill: var(--ig-pill, var(--primary-very-low));
+  --mlcv-res-panel: color-mix(in srgb, var(--mlcv-res-ink) 4%, var(--mlcv-res-page));
   --mlcv-res-btn: var(--ig-btn-secondary, var(--primary-low));
   --mlcv-res-btn-hover: var(--ig-btn-secondary-hover, var(--primary-low-mid));
   --mlcv-res-primary: var(--ig-btn-primary, var(--tertiary));
   --mlcv-res-page: var(--ig-page, var(--secondary));
-  // the theme's shared profile standard (Moaclab Instagram 1.46+), with the
-  // same values as fallbacks when the theme is not loaded
-  --mlcv-res-narrow: var(--ig-profile-width, 680px);
-  --mlcv-res-ring: var(--ig-profile-ring, 164px);
-  --mlcv-res-btn-height: var(--ig-profile-btn-height, 44px);
-  --mlcv-res-tabs: var(--ig-tabs-width, 784px);
-  --mlcv-res-tab-muted: var(--ig-tab-muted, #8e8e8e);
-  --mlcv-res-gap: var(--ig-grid-gap, 1px);
+  --mlcv-res-tab-muted: var(--ig-muted, var(--primary-medium));
   box-sizing: border-box;
-  max-width: calc(var(--ig-grid-width, 1136px) + 40px);
+  max-width: calc(var(--ig-grid-width, 1136px) + 64px);
   margin: 0 auto;
-  padding: 36px 20px 48px;
+  padding: 48px 32px 56px;
   color: var(--mlcv-res-ink);
   font-family: var(--ig-font, inherit);
+  container-type: inline-size;
 
   *, *::before, *::after { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  a { color: inherit; text-decoration: none; }
-  button, input, select { font: inherit; color: inherit; }
-  button { cursor: pointer; }
+  // zero specificity, so the classes below set their own weight and colour
+  :where(a) { color: inherit; text-decoration: none; }
+  :where(button, input, select) { font: inherit; color: inherit; }
+  :where(button) { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--mlcv-res-ink); outline-offset: 2px; }
 }
 
@@ -546,210 +543,85 @@ body.mlcv-resources-on .moaclab-cad-library {
   svg { width: 100%; height: 100%; }
 }
 
-.mlcv-res__sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-// ---- profile header -------------------------------------------------------
+// ---- header ---------------------------------------------------------------
 .mlcv-res__head {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--ig-profile-info-gap, 20px);
-  max-width: var(--mlcv-res-narrow);
+  max-width: 680px;
   margin: 0 auto;
-  padding-bottom: 30px;
-}
-
-// Instagram story ring: the rainbow gradient turns slowly behind a white gap,
-// the cube inside turns on its own axis. Both stop for reduced motion.
-.mlcv-res__avatar {
-  position: relative;
-  flex: 0 0 auto;
-  width: var(--mlcv-res-ring);
-  height: var(--mlcv-res-ring);
-  padding: 3px;
-  border-radius: 50%;
-  isolation: isolate;
-}
-
-.mlcv-res__ring {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: 50%;
-  background: conic-gradient(from 0deg, #feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5, #962fbf, #d62976, #fa7e1e, #feda75);
-  animation: mlcv-res-ring 6s linear infinite;
-}
-
-.mlcv-res__avatar-core {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  border: 3.5px solid var(--mlcv-res-page);
-  border-radius: 50%;
-  background: var(--mlcv-res-btn);
-  color: var(--mlcv-res-ink);
-  perspective: 400px;
-}
-
-.mlcv-res__cube {
-  display: flex;
-  width: 42%;
-  height: 42%;
-  animation: mlcv-res-cube 7s ease-in-out infinite;
-
-  svg {
-    width: 100%;
-    height: 100%;
-  }
-}
-
-@keyframes mlcv-res-ring {
-  to { transform: rotate(360deg); }
-}
-
-@keyframes mlcv-res-cube {
-  0%, 100% { transform: rotateY(0deg) translateY(0); }
-  25% { transform: rotateY(-25deg) translateY(-3px); }
-  50% { transform: rotateY(0deg) translateY(0); }
-  75% { transform: rotateY(25deg) translateY(-3px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .mlcv-res__ring,
-  .mlcv-res__cube { animation: none; }
+  text-align: center;
 }
 
 .mlcv-res__info {
-  flex: 1 1 auto;
-  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-top: 4px;
+  align-items: center;
+  gap: 10px;
 
   h1 {
     margin: 0;
-    overflow: hidden;
-    font-size: var(--ig-profile-name, 24px);
+    font-size: 28px;
+    line-height: 36px;
     font-weight: 700;
-    line-height: 30px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    color: var(--mlcv-res-ink);
   }
+}
+
+.mlcv-res__desc {
+  margin: 0;
+  color: var(--mlcv-res-muted);
+  font-size: 15px;
+  line-height: 22px;
 }
 
 .mlcv-res__stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  justify-content: center;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 16px;
-
-  li { display: flex; gap: 2px; }
-  b { font-weight: 600; }
-}
-
-.mlcv-res__bio {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   font-size: 14px;
-  line-height: 18px;
-
-  p { margin: 0; white-space: pre-line; }
-}
-
-.mlcv-res__bio-label {
-  color: var(--mlcv-res-muted);
-  font-size: 15px;
   line-height: 20px;
-}
 
-.mlcv-res a.mlcv-res__bio-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  margin-top: 4px;
-  font-weight: 600;
-
-  .mlcv-res__icon { width: 15px; height: 15px; }
-  &:hover { text-decoration: underline; }
-}
-
-.mlcv-res__people {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: 14px;
-  font-weight: 600;
-
-  > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-}
-
-.mlcv-res__faces {
-  display: flex;
-  flex: 0 0 auto;
-
-  > * {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    margin-left: -10px;
-    border: 2px solid var(--mlcv-res-page);
-    border-radius: 50%;
-    background: var(--mlcv-res-btn);
-    font-size: 11px;
-    font-weight: 700;
-    object-fit: cover;
+  li + li::before {
+    content: "";
+    display: inline-block;
+    width: 1px;
+    height: 12px;
+    margin: 0 12px;
+    background: var(--mlcv-res-line);
+    vertical-align: -1px;
   }
 
-  > :first-child { margin-left: 0; }
+  b { font-weight: 600; }
 }
 
 // ---- buttons --------------------------------------------------------------
 .mlcv-res__actions {
   display: flex;
-  // centre, not stretch: the upload label's hidden file input would
-  // otherwise make the row (and the publish button) 49px tall
-  align-items: center;
-  gap: var(--ig-profile-btn-gap, 8px);
-  max-width: var(--mlcv-res-narrow);
-  margin: 0 auto;
-  padding-bottom: 34px;
+  justify-content: center;
+  gap: 8px;
+  margin: 24px auto 0;
 }
 
 .mlcv-res__btn {
   position: relative;
-  cursor: pointer;
   display: inline-flex;
-  flex: 1 1 0;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: var(--mlcv-res-btn-height);
+  gap: 8px;
+  width: 168px;
+  height: 44px;
   padding: 0 16px;
   border: 0;
-  border-radius: var(--ig-profile-btn-radius, 8px);
+  border-radius: 8px;
   background: var(--mlcv-res-btn);
   color: var(--mlcv-res-ink);
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
+  cursor: pointer;
 
+  .mlcv-res__icon { width: 18px; height: 18px; }
   &:hover { background: var(--mlcv-res-btn-hover); color: var(--mlcv-res-ink); }
 }
 
@@ -765,210 +637,250 @@ body.mlcv-resources-on .moaclab-cad-library {
   }
 }
 
-// ---- tabs (icons only): 784px of tabs on a 1px line as wide as the grid ----
+// ---- tabs: text, the current one underlined on the grid's 1px line --------
 .mlcv-res__tabs {
   display: flex;
-  justify-content: center;
-  margin: 0 auto;
+  gap: 32px;
+  margin-top: 40px;
   border-bottom: 1px solid var(--mlcv-res-line);
 }
 
 .mlcv-res__tab {
   position: relative;
-  display: flex;
-  flex: 1 1 0;
-  align-items: center;
-  justify-content: center;
-  max-width: calc(var(--mlcv-res-tabs) / 4);
-  height: var(--ig-tabs-height, 44px);
+  height: 48px;
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--mlcv-res-tab-muted);
+  font-size: 15px;
+  font-weight: 600;
 
-  .mlcv-res__icon { width: 24px; height: 24px; }
-  svg { stroke-width: 1.8; transition: stroke-width 0.15s ease; }
   &:hover { color: var(--mlcv-res-ink); }
 
   &.is-active {
     color: var(--mlcv-res-ink);
 
-    svg { stroke-width: 2.4; }
-
     &::after {
       content: "";
       position: absolute;
-      bottom: 0;
-      left: 50%;
-      width: var(--ig-tab-underline, 64px);
+      right: 0;
+      bottom: -1px;
+      left: 0;
       height: 2px;
       background: var(--mlcv-res-ink);
-      transform: translateX(-50%);
     }
   }
 }
 
-// ---- grid -----------------------------------------------------------------
+// ---- grid of cards ----------------------------------------------------------
 .mlcv-res__grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--mlcv-res-gap);
-  overflow: hidden;
-  border-radius: var(--ig-grid-radius, 4px);
+  gap: 32px 16px;
+  margin-top: 24px;
 
-  &[aria-busy="true"] { opacity: 0.6; }
+  &[aria-busy="true"] { opacity: 0.75; }
 }
 
-.mlcv-res__tile {
+@container (width < 900px) {
+  .mlcv-res__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@container (width < 600px) {
+  .mlcv-res__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+}
+
+.mlcv-res__card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mlcv-res__media {
   position: relative;
-  aspect-ratio: 3 / 4;
-  overflow: hidden;
-  background: var(--mlcv-res-pill);
 }
 
-.mlcv-res__link {
-  position: absolute;
-  inset: 0;
+.mlcv-res__thumb {
+  position: relative;
   display: block;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--mlcv-res-panel);
 
   img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    transition: transform 0.25s ease;
   }
 }
 
-// a topic without an image: its title on a soft colour (always dark ink,
-// the colours are light in both schemes)
-.mlcv-res__text {
+// a topic without a picture: the file type, centred
+.mlcv-res__file {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
-  gap: 10px;
-  width: 100%;
-  height: 100%;
-  padding: 24px;
-  color: #0c1014;
+  gap: 8px;
+  padding: 16px;
+  color: var(--mlcv-res-muted);
+  text-align: center;
 }
 
-.mlcv-res__text-title {
+.mlcv-res__file-icon {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  svg { width: 100%; height: 100%; stroke-width: 1.4; }
+}
+
+.mlcv-res__file-format {
+  font: 600 13px/16px ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.06em;
+}
+
+.mlcv-res__file-title {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.35;
-  -webkit-line-clamp: 6;
+  font-size: 14px;
+  line-height: 20px;
   -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
-.mlcv-res__text-author {
-  color: #3d4046;
-  font-size: 13px;
+// corner marks: pin and format top left, the 3D cube top right
+.mlcv-res__marks {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  gap: 4px;
+  pointer-events: none;
 }
 
-// top-right corner, Instagram style: pin for pinned topics, then the format
-.mlcv-res__badges {
+.mlcv-res__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--mlcv-res-page);
+  color: var(--mlcv-res-ink);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mlcv-res-ink) 6%, transparent);
+
+  .mlcv-res__icon { width: 13px; height: 13px; }
+}
+
+.mlcv-res__mark--format {
+  font: 600 11px/20px ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.04em;
+}
+
+.mlcv-res__mark--3d {
   position: absolute;
   top: 10px;
   right: 10px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #fff;
-  filter: drop-shadow(0 0 3px rgb(0 0 0 / 45%));
+  padding: 0;
   pointer-events: none;
 }
 
-.mlcv-res__badge-icon {
-  width: 20px;
-  height: 20px;
-}
-
-.mlcv-res__badge-format {
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: rgb(0 0 0 / 55%);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-  line-height: 16px;
-}
-
-.mlcv-res__overlay {
+// hover: the picture dims a little and "Online preview" rises from the bottom
+.mlcv-res__preview {
   position: absolute;
-  inset: 0;
-  z-index: 1;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  padding: 20px;
-  background: rgb(0 0 0 / 42%);
-  color: #fff;
-  text-align: center;
+  gap: 6px;
+  height: 36px;
+  border-radius: 8px;
+  background: #fff;
+  color: #0c1014;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 12%);
   opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.15s ease;
+  transform: translateY(4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+
+  .mlcv-res__icon { width: 16px; height: 16px; }
 }
 
-.mlcv-res__overlay-title {
-  display: -webkit-box;
-  max-width: 100%;
+.mlcv-res__media:hover,
+.mlcv-res__media:focus-within {
+  .mlcv-res__thumb::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(0 0 0 / 18%);
+  }
+
+  .mlcv-res__preview {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.mlcv-res__title {
   overflow: hidden;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.3;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
+  padding: 0 2px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &:hover { text-decoration: underline; }
 }
 
-.mlcv-res__counts {
+.mlcv-res__meta {
   display: flex;
-  gap: 18px;
-  font-size: 16px;
-  font-weight: 700;
-
-  > span { display: inline-flex; align-items: center; gap: 6px; }
-  .mlcv-res__icon { width: 19px; height: 19px; }
-}
-
-.mlcv-res__overlay-author {
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 2px;
+  color: var(--mlcv-res-muted);
   font-size: 13px;
-  opacity: 0.9;
+  line-height: 18px;
 }
 
-.mlcv-res a.mlcv-res__preview {
-  position: absolute;
-  left: 50%;
-  bottom: 16px;
-  z-index: 3;
+.mlcv-res__face {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--mlcv-res-pill);
+  color: var(--mlcv-res-ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.mlcv-res__author {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mlcv-res__count {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 92%);
-  color: #0c1014;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  opacity: 0;
-  transform: translateX(-50%);
-  transition: opacity 0.15s ease;
+  gap: 3px;
 
-  &:hover { background: #fff; }
-}
-
-.mlcv-res__tile:hover,
-.mlcv-res__tile:focus-within {
-  .mlcv-res__overlay,
-  a.mlcv-res__preview { opacity: 1; }
-
-  // a text tile's own title gives way to the overlay's
-  .mlcv-res__text > * { opacity: 0; }
+  .mlcv-res__icon { width: 15px; height: 15px; }
 }
 
 .mlcv-res__status {
@@ -985,16 +897,17 @@ body.mlcv-resources-on .moaclab-cad-library {
 
 // ---- loading skeleton: drawn at once, replaced as data arrives -----------
 .mlcv-res__skeleton-line {
+  display: block;
   max-width: 100%;
   height: 16px;
   border-radius: 6px;
   background: var(--mlcv-res-pill);
 }
 
-.mlcv-res__tile--skeleton {
-  display: block;
-  background: var(--mlcv-res-pill);
+.mlcv-res__card--skeleton {
   animation: mlcv-res-pulse 1.2s ease-in-out infinite alternate;
+
+  .mlcv-res__thumb { background: var(--mlcv-res-pill); }
 }
 
 @keyframes mlcv-res-pulse {
@@ -1002,66 +915,284 @@ body.mlcv-resources-on .moaclab-cad-library {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mlcv-res__tile--skeleton { animation: none; }
+  .mlcv-res__card--skeleton { animation: none; }
+  .mlcv-res__preview { transition: none; }
 }
 
-@media (width <= 1100px) {
-  .mlcv-res__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-
-// ---- phones: Instagram's mobile profile -----------------------------------------
+// ---- phones ---------------------------------------------------------------
 @media (width <= 767px) {
-  .mlcv-res { padding: 12px 0 24px; }
+  .mlcv-res { padding: 24px 0 32px; }
+  .mlcv-res__head { padding: 0 16px; }
+  .mlcv-res__info { gap: 8px; }
+  .mlcv-res__info h1 { font-size: 22px; line-height: 28px; }
+  .mlcv-res__desc { font-size: 14px; line-height: 20px; }
+  .mlcv-res__stats { font-size: 13px; }
 
-  .mlcv-res__head {
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px 20px;
-    padding: 0 16px 14px;
+  .mlcv-res__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 20px;
+    padding: 0 16px;
   }
 
-  .mlcv-res__avatar { width: 86px; height: 86px; padding: 3px; }
-  .mlcv-res__avatar-core { border-width: 3px; }
+  .mlcv-res__btn { width: auto; gap: 6px; }
 
-  .mlcv-res__info { display: contents; }
-
-  .mlcv-res__info h1 {
-    flex: 1 1 0;
-    min-width: 0;
-    font-size: 20px;
-    line-height: 26px;
+  .mlcv-res__tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    margin-top: 24px;
   }
 
-  .mlcv-res__stats {
-    order: 2;
-    flex: 1 0 100%;
-    justify-content: space-around;
-    font-size: 14px;
-    text-align: center;
+  .mlcv-res__tab { height: 44px; font-size: 14px; }
+  .mlcv-res__grid { margin-top: 0; padding: 16px; }
 
-    li { flex-direction: column; gap: 0; }
-    b { font-size: 16px; }
+  // no hover on touch: the picture opens the topic, the 3D mark says a
+  // preview exists there
+  .mlcv-res__preview { display: none; }
+}
+
+// =========================================================
+// Online preview pop-up (cad-preview-dialog.js): one drop zone. In the
+// desktop client it opens below the client's tab bar, which stays usable.
+// =========================================================
+html.mlcv-pd-open { overflow: hidden; }
+
+.mlcv-pd {
+  position: fixed;
+  inset: 0;
+  z-index: 1060;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 65%);
+  color: var(--ig-ink, var(--primary));
+  font-family: var(--ig-font, inherit);
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+}
+
+body.ig-desktop-app .mlcv-pd { top: 52px; }
+
+.mlcv-pd__dialog {
+  width: min(720px, 100%);
+  outline: none;
+  max-height: 100%;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--ig-page, var(--secondary));
+  box-shadow: 0 12px 48px rgb(0 0 0 / 25%);
+}
+
+.mlcv-pd__head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  border-bottom: 1px solid var(--ig-border, var(--primary-low));
+
+  h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: inherit;
+  }
+}
+
+.mlcv-pd__close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+
+  .mlcv-res__icon { width: 20px; height: 20px; }
+  &:hover { background: var(--ig-hover, var(--primary-very-low)); }
+}
+
+.mlcv-pd__body { padding: 24px; }
+
+.mlcv-pd__zone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 340px;
+  padding: 32px 24px;
+  border: 2px dashed var(--ig-border-strong, var(--primary-low-mid));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ig-ink, var(--primary)) 2%, transparent);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  &:hover { border-color: var(--ig-muted, var(--primary-medium)); }
+  &:has(input:focus-visible) { outline: 2px solid var(--ig-accent, var(--tertiary)); outline-offset: 2px; }
+}
+
+.mlcv-pd__zone-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  background: var(--ig-pill, var(--primary-very-low));
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  .mlcv-res__icon { width: 28px; height: 28px; }
+}
+
+.mlcv-pd__title {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.mlcv-pd__choose {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 8px;
+  background: var(--ig-accent, var(--tertiary));
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.mlcv-pd__chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: 520px;
+  margin-top: 6px;
+}
+
+.mlcv-pd__chip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--ig-border, var(--primary-low));
+  border-radius: 6px;
+  background: var(--ig-page, var(--secondary));
+  color: var(--ig-muted, var(--primary-medium));
+  font: 600 11px/24px ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.04em;
+}
+
+// a file being dragged over the pop-up
+.mlcv-pd__zone.is-dragging {
+  border-color: var(--ig-accent, var(--tertiary));
+  background: color-mix(in srgb, var(--ig-accent, var(--tertiary)) 6%, transparent);
+
+  .mlcv-pd__zone-icon { background: var(--ig-accent, var(--tertiary)); color: #fff; }
+  .mlcv-pd__title { color: var(--ig-accent, var(--tertiary)); }
+  .mlcv-pd__choose { visibility: hidden; }
+}
+
+.mlcv-pd__error {
+  margin: 12px 0 0;
+  color: var(--danger, #b42318);
+  font-size: 13px;
+  text-align: center;
+}
+
+.mlcv-pd__note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 16px 0 0;
+  color: var(--ig-muted, var(--primary-medium));
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+
+  .mlcv-res__icon { width: 14px; height: 14px; }
+}
+
+@media (width <= 767px) {
+  .mlcv-pd { align-items: flex-end; padding: 0; }
+  .mlcv-pd__dialog { width: 100%; border-radius: 12px 12px 0 0; }
+  .mlcv-pd__body { padding: 16px 16px max(16px, env(safe-area-inset-bottom)); }
+  .mlcv-pd__zone { min-height: 240px; }
+}
+
+// =========================================================
+// The viewer as a pop-up over the resources page (body.mlcv-preview-modal,
+// set when the page opened it): dimmed page behind, the viewer inset with
+// rounded corners and a close button at the end of its header row. Phones
+// get it full screen. In the desktop client it stays below the tab bar.
+// =========================================================
+body.mlcv-preview-modal {
+  overflow: hidden !important;
+
+  &::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    background: rgb(0 0 0 / 65%);
   }
 
-  .mlcv-res__bio { order: 3; flex: 1 0 100%; font-size: 14px; }
-  .mlcv-res__people { order: 4; flex: 1 0 100%; font-size: 13px; }
+  .moaclab-cad-viewer-page {
+    z-index: 1051;
+    inset: 32px !important;
+    width: auto !important;
+    max-width: 1440px;
+    height: auto !important;
+    margin: 0 auto;
+    border-radius: 12px !important;
+    box-shadow: 0 12px 48px rgb(0 0 0 / 25%);
+  }
 
-  .mlcv-res__actions { gap: 6px; padding: 0 16px 16px; }
-  .mlcv-res__btn { min-height: 36px; padding: 0 10px; border-radius: 8px; font-size: 14px; }
+  .mlcv-wb-breadcrumb { display: none !important; }
+}
 
+body.mlcv-preview-modal.ig-desktop-app {
+  &::before { top: 52px; }
+  .moaclab-cad-viewer-page { top: calc(52px + 24px) !important; inset-inline: 24px !important; bottom: 24px !important; }
+}
 
-  .mlcv-res__tabs { border-top: 1px solid var(--mlcv-res-line); border-bottom: 0; }
-  .mlcv-res__tab { max-width: none; }
+.mlcv-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
 
-  .mlcv-res__grid { border-radius: 0; }
-  .mlcv-res__text { padding: 10px; gap: 4px; }
-  .mlcv-res__text-title { font-size: 13px; -webkit-line-clamp: 5; }
-  .mlcv-res__text-author { font-size: 11px; }
-  .mlcv-res__badges { top: 6px; right: 6px; gap: 3px; }
-  .mlcv-res__badge-icon { width: 14px; height: 14px; }
-  .mlcv-res__badge-format { padding: 0 4px; font-size: 9px; }
-  // no hover on touch: tiles open the topic, the preview button stays hidden
-  .mlcv-res__overlay, .mlcv-res a.mlcv-res__preview { display: none; }
+  svg { width: 20px !important; height: 20px !important; }
+  &:hover { background: var(--primary-very-low); }
+}
+
+@media (width <= 767px) {
+  body.mlcv-preview-modal .moaclab-cad-viewer-page {
+    inset: 0 !important;
+    border-radius: 0 !important;
+  }
 }
 
 // =========================================================
