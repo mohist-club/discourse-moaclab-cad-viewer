@@ -265,6 +265,8 @@ export function boundsOf(object) {
 // format: macOS's panel for <input type="file"> ignores the accept list there.
 export function nativeFilePicker() {
   const app = typeof window !== "undefined" ? window.moaclabDesktop : null;
+  // 0.1.9 hands the file over garbled (a JSON number array written as text)
+  if (app?.version === "0.1.9") return null;
   return typeof app?.pickFile === "function" ? app : null;
 }
 
