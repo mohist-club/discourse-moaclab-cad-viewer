@@ -521,7 +521,7 @@ body.mlcv-resources-on .moaclab-cad-library {
   box-sizing: border-box;
   max-width: calc(var(--ig-grid-width, 1136px) + 64px);
   margin: 0 auto;
-  padding: 48px 32px 56px;
+  padding: 24px 32px 56px;
   color: var(--mlcv-res-ink);
   font-family: var(--ig-font, inherit);
   container-type: inline-size;
@@ -544,52 +544,32 @@ body.mlcv-resources-on .moaclab-cad-library {
 }
 
 // ---- header ---------------------------------------------------------------
-// A soft gradient band (tinted from the page colour, so dark mode stays dark):
-// introduction on the left, the three most liked drawings as tilted cards on
-// the right. Underneath, the formats the viewer opens, coloured by kind.
+// A soft gradient card (tinted from the page colour, so dark mode stays dark):
+// title, introduction, numbers and buttons, then the formats the viewer opens
+// as one quiet line.
 .mlcv-res__head {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  min-height: 380px;
-  box-sizing: border-box;
-  padding: 40px 32px 40px 48px;
+  padding: 28px 32px 22px;
   border-radius: 20px;
-  overflow: hidden;
   background: linear-gradient(120deg,
     color-mix(in srgb, #dd2a7b 8%, var(--mlcv-res-page)) 0%,
     color-mix(in srgb, #515bd4 9%, var(--mlcv-res-page)) 45%,
     color-mix(in srgb, #0095f6 10%, var(--mlcv-res-page)) 100%);
 }
 
-.mlcv-res__intro {
-  flex: 0 0 400px;
-  min-width: 0;
-}
-
 .mlcv-res__info {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 14px;
+  gap: 12px;
+  max-width: 720px;
 
   h1 {
     margin: 0;
-    font-size: 40px;
-    line-height: 48px;
+    font-size: 36px;
+    line-height: 44px;
     font-weight: 800;
     color: var(--mlcv-res-ink);
   }
-}
-
-.mlcv-res__kicker {
-  background: linear-gradient(90deg, #f58529, #dd2a7b, #8134af);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  font-size: 13px;
-  font-weight: 700;
 }
 
 .mlcv-res__desc {
@@ -612,115 +592,27 @@ body.mlcv-resources-on .moaclab-cad-library {
   span { font-size: 13px; line-height: 18px; color: var(--mlcv-res-muted); }
 }
 
-// three cards, the outer two tilted
-.mlcv-res__featured {
-  flex: 1 1 auto;
-  display: flex;
-  justify-content: flex-end;
-  align-items: flex-start;
-  gap: 16px;
-  min-width: 0;
-  padding: 8px 0;
-}
-
-.mlcv-res__feat {
-  flex: 0 0 176px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: 16px;
-  background: var(--mlcv-res-page);
-  box-shadow: 0 12px 32px color-mix(in srgb, #0c1014 14%, transparent);
-  color: var(--mlcv-res-ink);
-  transition: transform 0.2s ease;
-
-  &:nth-child(1) { margin-top: 36px; transform: rotate(-4deg); }
-  &:nth-child(3) { margin-top: 52px; transform: rotate(4deg); }
-  &:hover { transform: translateY(-4px); color: var(--mlcv-res-ink); }
-}
-
-.mlcv-res__feat-thumb {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 150px;
-  background: var(--mlcv-res-panel);
-
-  img { width: 100%; height: 100%; object-fit: cover; }
-  .mlcv-res__fmt { position: absolute; top: 10px; left: 10px; height: 22px; font-size: 11px; }
-  &.is-cad { background: color-mix(in srgb, #0064d1 8%, var(--mlcv-res-page)); color: #0064d1; }
-  &.is-drawing { background: color-mix(in srgb, #6a3fd6 8%, var(--mlcv-res-page)); color: #6a3fd6; }
-  &.is-mesh { background: color-mix(in srgb, #1a8a4a 8%, var(--mlcv-res-page)); color: #1a8a4a; }
-  &.is-cnc { background: color-mix(in srgb, #c46a00 8%, var(--mlcv-res-page)); color: #c46a00; }
-}
-
-.mlcv-res__feat-icon { width: 48px; height: 48px; opacity: 0.8; }
-
-.mlcv-res__feat-title,
-.mlcv-res__feat-meta {
-  padding: 0 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mlcv-res__feat-title { padding-top: 10px; font-size: 14px; line-height: 20px; font-weight: 600; }
-.mlcv-res__feat-meta { padding-bottom: 12px; color: var(--mlcv-res-muted); font-size: 12px; line-height: 18px; }
-
-// format chips, coloured by kind
-.mlcv-res__fmt {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 700;
-  --fmt: #1a8a4a;
-  background: color-mix(in srgb, var(--fmt) 12%, var(--mlcv-res-page));
-  color: var(--fmt);
-
-  &.is-cad { --fmt: #0064d1; }
-  &.is-drawing { --fmt: #6a3fd6; }
-  &.is-cnc { --fmt: #c46a00; }
-}
-
+// the formats, as a hint rather than a feature
 .mlcv-res__formats {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  margin-top: 20px;
-}
-
-.mlcv-res__formats-list {
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-
-  .mlcv-res__fmt::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-}
-
-.mlcv-res__formats-legend {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  margin: 20px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--mlcv-res-ink) 8%, transparent);
   color: var(--mlcv-res-muted);
   font-size: 12px;
-
-  > span { display: inline-flex; align-items: center; gap: 6px; --fmt: #1a8a4a; }
-  > .is-cad { --fmt: #0064d1; }
-  > .is-drawing { --fmt: #6a3fd6; }
-  > .is-cnc { --fmt: #c46a00; }
-  i { width: 8px; height: 8px; border-radius: 2px; background: var(--fmt); }
+  line-height: 18px;
+  letter-spacing: 0.02em;
 }
 
-@media (width <= 1180px) {
-  .mlcv-res__intro { flex-basis: 360px; }
-  .mlcv-res__feat:nth-child(3) { display: none; }
+.mlcv-res__formats-label {
+  display: inline-block;
+  margin-right: 8px;
+  font-weight: 600;
+}
+
+.mlcv-res__formats-item {
+  display: inline-block;
+  white-space: nowrap;
+  &:not(:last-child)::after { content: "·"; margin: 0 5px; }
 }
 
 // ---- buttons --------------------------------------------------------------
@@ -1053,23 +945,14 @@ body.mlcv-resources-on .moaclab-cad-library {
 
 // ---- phones ---------------------------------------------------------------
 @media (width <= 767px) {
-  .mlcv-res { padding: 24px 0 32px; }
-  .mlcv-res__head { display: block; min-height: 0; margin: 0 16px; padding: 24px 20px; border-radius: 16px; }
+  .mlcv-res { padding: 12px 0 32px; }
+  .mlcv-res__head { margin: 0 16px; padding: 20px 20px 16px; border-radius: 16px; }
   .mlcv-res__info { gap: 8px; }
   .mlcv-res__info h1 { font-size: 26px; line-height: 32px; }
   .mlcv-res__desc { font-size: 14px; line-height: 20px; }
   .mlcv-res__stats { gap: 24px; }
   .mlcv-res__stats b { font-size: 20px; line-height: 26px; }
-  .mlcv-res__featured { justify-content: flex-start; gap: 10px; margin-top: 20px; }
-  .mlcv-res__feat { flex: 1 1 0; border-radius: 12px; }
-  .mlcv-res__feat:nth-child(n) { display: flex; margin-top: 0; transform: none; }
-  .mlcv-res__feat-thumb { height: 96px; }
-  .mlcv-res__feat-title { padding: 6px 8px 0; font-size: 12px; line-height: 16px; }
-  .mlcv-res__feat-meta { padding: 0 8px 8px; font-size: 11px; }
-  .mlcv-res__formats { display: block; margin: 16px 16px 0; }
-  .mlcv-res__formats-list { gap: 6px; }
-  .mlcv-res__fmt { height: 28px; padding: 0 8px; font-size: 12px; }
-  .mlcv-res__formats-legend { display: none; }
+  .mlcv-res__formats { margin-top: 16px; padding-top: 12px; font-size: 11px; line-height: 17px; }
 
   .mlcv-res__actions {
     display: grid;
