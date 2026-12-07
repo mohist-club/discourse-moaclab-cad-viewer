@@ -507,23 +507,39 @@ body.mlcv-resources-on .moaclab-cad-library {
   display: none !important;
 }
 
+// the page sets its own column (the Instagram grid, 1136px), whatever
+// content width the site theme gives #main-outlet: no max-width, and no
+// gaps around the theme's (empty) right-sidebar column
+@media (min-width: 768px) {
+  body.mlcv-resources-on:not(.admin-interface) #main-outlet-wrapper {
+    column-gap: 0;
+  }
+
+  body.mlcv-resources-on:not(.admin-interface) #main-outlet-wrapper #main-outlet {
+    max-width: none;
+  }
+}
+
 .mlcv-res {
+  // Instagram values as the fallback, so the page keeps the Instagram look
+  // under any theme (the default theme is Redditish): ink and page follow
+  // the colour scheme, the rest is mixed from them
   --mlcv-res-ink: var(--ig-ink, var(--primary));
-  --mlcv-res-muted: var(--ig-muted, var(--primary-medium));
-  --mlcv-res-line: var(--ig-border, var(--primary-low));
-  --mlcv-res-pill: var(--ig-pill, var(--primary-very-low));
-  --mlcv-res-panel: color-mix(in srgb, var(--mlcv-res-ink) 4%, var(--mlcv-res-page));
-  --mlcv-res-btn: var(--ig-btn-secondary, var(--primary-low));
-  --mlcv-res-btn-hover: var(--ig-btn-secondary-hover, var(--primary-low-mid));
-  --mlcv-res-primary: var(--ig-btn-primary, var(--tertiary));
   --mlcv-res-page: var(--ig-page, var(--secondary));
-  --mlcv-res-tab-muted: var(--ig-muted, var(--primary-medium));
+  --mlcv-res-muted: var(--ig-muted, color-mix(in srgb, var(--mlcv-res-ink) 60%, var(--mlcv-res-page)));
+  --mlcv-res-line: var(--ig-border, color-mix(in srgb, var(--mlcv-res-ink) 15%, var(--mlcv-res-page)));
+  --mlcv-res-pill: var(--ig-pill, color-mix(in srgb, var(--mlcv-res-ink) 7%, var(--mlcv-res-page)));
+  --mlcv-res-panel: color-mix(in srgb, var(--mlcv-res-ink) 4%, var(--mlcv-res-page));
+  --mlcv-res-btn: var(--ig-btn-secondary, color-mix(in srgb, var(--mlcv-res-ink) 6%, var(--mlcv-res-page)));
+  --mlcv-res-btn-hover: var(--ig-btn-secondary-hover, color-mix(in srgb, var(--mlcv-res-ink) 11%, var(--mlcv-res-page)));
+  --mlcv-res-primary: var(--ig-btn-primary, #4a5cf9);
+  --mlcv-res-tab-muted: var(--mlcv-res-muted);
   box-sizing: border-box;
   max-width: calc(var(--ig-grid-width, 1136px) + 64px);
   margin: 0 auto;
   padding: 24px 32px 56px;
   color: var(--mlcv-res-ink);
-  font-family: var(--ig-font, inherit);
+  font-family: var(--ig-font, -apple-system, blinkmacsystemfont, "Segoe UI", roboto, helvetica, arial, "PingFang SC", "Microsoft YaHei", sans-serif);
   container-type: inline-size;
 
   *, *::before, *::after { box-sizing: border-box; }
@@ -1066,7 +1082,7 @@ body.ig-desktop-app .mlcv-pd { top: 52px; }
   transition: border-color 0.15s ease, background-color 0.15s ease;
 
   &:hover { border-color: var(--ig-muted, var(--primary-medium)); }
-  &:has(input:focus-visible) { outline: 2px solid var(--ig-accent, var(--tertiary)); outline-offset: 2px; }
+  &:has(input:focus-visible) { outline: 2px solid var(--ig-accent, #0095f6); outline-offset: 2px; }
 }
 
 .mlcv-pd__zone-icon {
@@ -1094,7 +1110,7 @@ body.ig-desktop-app .mlcv-pd { top: 52px; }
   height: 32px;
   padding: 0 16px;
   border-radius: 8px;
-  background: var(--ig-accent, var(--tertiary));
+  background: var(--ig-accent, #0095f6);
   color: #fff;
   font-size: 14px;
   font-weight: 600;
@@ -1124,11 +1140,11 @@ body.ig-desktop-app .mlcv-pd { top: 52px; }
 
 // a file being dragged over the pop-up
 .mlcv-pd__zone.is-dragging {
-  border-color: var(--ig-accent, var(--tertiary));
-  background: color-mix(in srgb, var(--ig-accent, var(--tertiary)) 6%, transparent);
+  border-color: var(--ig-accent, #0095f6);
+  background: color-mix(in srgb, var(--ig-accent, #0095f6) 6%, transparent);
 
-  .mlcv-pd__zone-icon { background: var(--ig-accent, var(--tertiary)); color: #fff; }
-  .mlcv-pd__title { color: var(--ig-accent, var(--tertiary)); }
+  .mlcv-pd__zone-icon { background: var(--ig-accent, #0095f6); color: #fff; }
+  .mlcv-pd__title { color: var(--ig-accent, #0095f6); }
   .mlcv-pd__choose { visibility: hidden; }
 }
 
