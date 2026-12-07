@@ -84,6 +84,7 @@ export default function installResourcePage(api, { t, categoryId, filePicker, op
         description: raw.description_text || "",
         aboutUrl: raw.topic_url || "",
         slug: raw.slug || "",
+        logo: raw.uploaded_logo?.url || "",
       };
       const aboutTopicId = Number(String(raw.topic_url || "").split("/").pop()) || null;
       const pages = [first];
@@ -147,12 +148,16 @@ export default function installResourcePage(api, { t, categoryId, filePicker, op
 
   function renderHeader() {
     const head = root.querySelector(".mlcv-res__info");
+    const avatar = root.querySelector(".mlcv-res__avatar");
     const name = data?.category?.name || t("resources", "Resources");
+    const logo = data?.category?.logo;
+    avatar.replaceChildren(logo ? el("img", { src: logo, alt: "", decoding: "async" }) : icon("cube3d"));
+    avatar.classList.toggle("has-logo", Boolean(logo));
     if (!data) {
       head.replaceChildren(
         el("h1", { text: name }),
-        el("div", { class: "mlcv-res__skeleton-line", style: "width: 420px" }),
         el("div", { class: "mlcv-res__skeleton-line", style: "width: 240px" }),
+        el("div", { class: "mlcv-res__skeleton-line", style: "width: 320px" }),
       );
       return;
     }
@@ -160,11 +165,17 @@ export default function installResourcePage(api, { t, categoryId, filePicker, op
     const stat = (value, label) => el("li", {}, [el("b", { text: String(value) }), el("span", { text: label })]);
     head.replaceChildren(
       el("h1", { text: name }),
-      data.category.description ? el("p", { class: "mlcv-res__desc", text: data.category.description }) : null,
       el("ul", { class: "mlcv-res__stats" }, [
         stat(stats.resources, t("statResources", "resources")),
         stat(PREVIEW_FORMATS.length, t("statFormats", "formats")),
         stat(stats.contributors, t("statContributors", "contributors")),
+      ]),
+      el("div", { class: "mlcv-res__bio" }, [
+        data.category.description ? el("p", { class: "mlcv-res__desc", text: data.category.description }) : null,
+        el("p", { class: "mlcv-res__formats" }, [
+          el("span", { class: "mlcv-res__formats-label", text: t("supportedFormats", "Supported formats") }),
+          ...PREVIEW_FORMATS.map((format) => el("span", { class: "mlcv-res__formats-item", text: format })),
+        ]),
       ]),
     );
   }
@@ -270,10 +281,14 @@ export default function installResourcePage(api, { t, categoryId, filePicker, op
       ["download", t("tabDownload", "Downloads")],
     ];
     return el("section", { class: "mlcv-res", "aria-label": t("resources", "Resources") }, [
-      // A gradient card: title, introduction, numbers and the two buttons,
-      // then the formats the viewer opens as a quiet line at the bottom.
+      // An Instagram profile header: the category's picture in a story
+      // ring, then its name, numbers, introduction and formats; the two
+      // buttons below, as wide as the header.
       el("header", { class: "mlcv-res__head" }, [
-        el("div", { class: "mlcv-res__info" }),
+        el("div", { class: "mlcv-res__profile" }, [
+          el("span", { class: "mlcv-res__ring", "aria-hidden": "true" }, [el("span", { class: "mlcv-res__avatar" })]),
+          el("div", { class: "mlcv-res__info" }),
+        ]),
         el("div", { class: "mlcv-res__actions" }, [
           el("button", { type: "button", class: "mlcv-res__btn mlcv-res__btn--primary", onclick: () => dialog.open() }, [
             icon("cube3d"), el("span", { text: t("onlinePreview", "Online preview") }),
@@ -281,10 +296,6 @@ export default function installResourcePage(api, { t, categoryId, filePicker, op
           el("a", { class: "mlcv-res__btn", href: `/new-topic?category_id=${categoryId}` }, [
             icon("share"), el("span", { text: t("shareInPost", "Share in a post") }),
           ]),
-        ]),
-        el("p", { class: "mlcv-res__formats" }, [
-          el("span", { class: "mlcv-res__formats-label", text: t("supportedFormats", "Supported formats") }),
-          ...PREVIEW_FORMATS.map((name) => el("span", { class: "mlcv-res__formats-item", text: name })),
         ]),
       ]),
       el("div", { class: "mlcv-res__tabs", role: "tablist", "aria-label": t("resourceTypes", "Resource types") },
