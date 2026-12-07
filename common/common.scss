@@ -712,39 +712,57 @@ body.mlcv-resources-on .moaclab-cad-library {
   }
 }
 
-// ---- tabs: text, the current one underlined on the grid's 1px line --------
+// ---- tabs: icon only, as /custom-services (Instagram profile standard) ----
+// Three equal tabs across a 784px bar, 44px tall; 24px line icons, grey,
+// the current one ink with a 64 × 2px underline on the 1px line.
 .mlcv-res__tabs {
   display: flex;
-  gap: 32px;
-  margin-top: 40px;
+  justify-content: center;
+  max-width: 784px;
+  margin: 34px auto 0;
   border-bottom: 1px solid var(--mlcv-res-line);
 }
 
 .mlcv-res__tab {
   position: relative;
-  height: 48px;
+  display: grid;
+  flex: 1 1 0;
+  place-items: center;
+  height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--mlcv-res-tab-muted);
-  font-size: 15px;
-  font-weight: 600;
 
+  .mlcv-res__icon { width: 24px; height: 24px; }
   &:hover { color: var(--mlcv-res-ink); }
+
+  &::after {
+    content: "";
+    position: absolute;
+    bottom: -1px;
+    left: 50%;
+    width: 64px;
+    max-width: 80%;
+    height: 2px;
+    background: transparent;
+    transform: translateX(-50%);
+  }
 
   &.is-active {
     color: var(--mlcv-res-ink);
-
-    &::after {
-      content: "";
-      position: absolute;
-      right: 0;
-      bottom: -1px;
-      left: 0;
-      height: 2px;
-      background: var(--mlcv-res-ink);
-    }
+    &::after { background: var(--mlcv-res-ink); }
   }
+}
+
+.mlcv-res__tab-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 // ---- grid of cards ----------------------------------------------------------
@@ -1015,14 +1033,7 @@ body.mlcv-resources-on .moaclab-cad-library {
 
   .mlcv-res__btn { width: auto; gap: 6px; }
 
-  .mlcv-res__tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0;
-    margin-top: 24px;
-  }
-
-  .mlcv-res__tab { height: 44px; font-size: 14px; }
+  .mlcv-res__tabs { margin-top: 20px; }
   .mlcv-res__grid { margin-top: 0; padding: 16px; }
 
   // no hover on touch: the picture opens the topic, the 3D mark says a
