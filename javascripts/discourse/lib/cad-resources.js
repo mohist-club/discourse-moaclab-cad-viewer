@@ -275,10 +275,12 @@ export default function installResourcePage(api, { t, categoryId, filePicker, op
 
   // ---- skeleton ---------------------------------------------------------------
   function build() {
+    // icon-only tabs as on /custom-services; the label stays for screen
+    // readers and as the tooltip
     const tabs = [
-      ["all", t("tabAll", "All")],
-      ["share", t("tabShare", "Shared")],
-      ["download", t("tabDownload", "Downloads")],
+      ["all", t("tabAll", "All"), "grid"],
+      ["share", t("tabShare", "Shared"), "share"],
+      ["download", t("tabDownload", "Downloads"), "download"],
     ];
     return el("section", { class: "mlcv-res", "aria-label": t("resources", "Resources") }, [
       // An Instagram profile header: the category's picture in a story
@@ -299,11 +301,10 @@ export default function installResourcePage(api, { t, categoryId, filePicker, op
         ]),
       ]),
       el("div", { class: "mlcv-res__tabs", role: "tablist", "aria-label": t("resourceTypes", "Resource types") },
-        tabs.map(([id, label]) => el("button", {
-          type: "button", role: "tab", class: "mlcv-res__tab", "data-tab": id,
+        tabs.map(([id, label, name]) => el("button", {
+          type: "button", role: "tab", class: "mlcv-res__tab", "data-tab": id, title: label,
           onclick: () => setTab(id),
-          text: label,
-        }))),
+        }, [icon(name), el("span", { class: "mlcv-res__tab-label", text: label })]))),
       el("div", { class: "mlcv-res__grid", "aria-live": "polite", "aria-busy": "true" }),
       el("div", { class: "mlcv-res__status", role: "status" }),
     ]);
