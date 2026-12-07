@@ -508,10 +508,12 @@ body.mlcv-resources-on .moaclab-cad-library {
 }
 
 // the page sets its own column (the Instagram grid, 1136px), whatever
-// content width the site theme gives #main-outlet: no max-width, and no
-// gaps around the theme's (empty) right-sidebar column
+// content width the site theme gives #main-outlet: a wider content track
+// (scoped to the wrapper), no max-width, and no gaps around the theme's
+// (empty) right-sidebar column
 @media (min-width: 768px) {
   body.mlcv-resources-on:not(.admin-interface) #main-outlet-wrapper {
+    --d-max-width: calc(var(--ig-grid-width, 1136px) + 64px);
     column-gap: 0;
   }
 
