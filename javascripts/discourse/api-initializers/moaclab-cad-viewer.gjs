@@ -10,6 +10,7 @@ import installLibraryActions, { lastLocalFile, openedFromList, setOpenedFromList
 import installLibrarySource from "../lib/cad-library-source";
 import { meshesToGlb } from "../lib/cad-glb-export";
 import installResourcePage from "../lib/cad-resources";
+import installCategoryRedirect from "../lib/cad-category-redirect";
 import { VIEWABLE_RE, canPreview, formatAssets, nativeFilePicker, pickPreviewFile } from "../lib/cad-formats";
 
 export default apiInitializer((api) => {
@@ -91,6 +92,7 @@ export default apiInitializer((api) => {
   const resources = (themeSettings.resources_page ?? true) && libraryCategoryId
     ? installResourcePage(api, { t, categoryId: libraryCategoryId, filePicker: enhanceLibrary.filePicker, openFile: enhanceLibrary.openFile })
     : null;
+  if (resources && (themeSettings.category_opens_viewer ?? true)) installCategoryRedirect(api, libraryCategoryId);
 
   if (themeSettings.show_sidebar_link ?? false) {
     api.addCommunitySectionLink((BaseCommunitySectionLink) => class MoaclabCadViewerSectionLink extends BaseCommunitySectionLink {

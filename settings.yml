@@ -15,6 +15,10 @@ resources_page:
   default: true
   type: bool
   description: "Show /viewer as an Instagram-style profile of the library category: header with counts and contributors, Publish and Preview buttons, All / Shared / Downloads / Other tabs, and a 4-column grid with like, reply and view counts. Needs library_category_id. Off: the plugin's drawing list."
+category_opens_viewer:
+  default: true
+  type: bool
+  description: "Opening the library category's page (/c/resources/9, its default list) shows /viewer instead, so every 资源 link leads to the drawings page. Hot, top and other lists of the category, and links with ?list=1, keep Discourse's page. Needs resources_page."
 private_source_upload:
   default: false
   type: bool
