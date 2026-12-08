@@ -299,6 +299,7 @@ function plateScan(plates,tilt){const R=new THREE.Matrix4().makeRotationX(-tilt*
   let n=0,sz=0,sy=0,szz=0,szy=0;for(let i=0;i<parent.length;i++){if(!hr.has(find(i)))continue;const y=pts[i*3+1],z=pts[i*3+2];n++;sz+=z;sy+=y;szz+=z*z;szy+=z*y;}
   const fa=n>2?(n*szy-sz*sy)/(n*szz-sz*sz||1):0,fb=n?(sy-fa*sz)/n:0;let ft=-1e9;for(let i=0;i<parent.length;i++){if(hr.has(find(i)))ft=Math.max(ft,pts[i*3+1]-(fa*pts[i*3+2]+fb));}
   return{holes,top,w:box[2]-box[0],d:box[3]-box[1],fit:{a:fa,b:fb,top:n?ft:0}};}
+const SNAP_MM=0.8;
 function matchLayout(holes,cands,noFlip){const bx=[Math.min(...holes.map(h=>h[0])),Math.max(...holes.map(h=>h[0]))],bz=[Math.min(...holes.map(h=>h[1])),Math.max(...holes.map(h=>h[1]))];let best=null;
   if(!cands){cands=[];for(const [sz] of SIZES)for(const [bt] of BOTTOMS){if(bt==='hhkb'&&sz!=='60')continue;cands.push({size:sz,bottom:bt,T:tmplCenters(layoutRows(sz,bt))});}}
   const med=a=>{a=[...a].sort((p,q)=>p-q);return a[a.length>>1];};
@@ -311,10 +312,11 @@ function matchLayout(holes,cands,noFlip){const bx=[Math.min(...holes.map(h=>h[0]
       const rowDz=new Array(C.length).fill(0);
       for(const idx of rows.values()){const dz=[];for(const i of idx){const [cx,cz]=C[i];let bd=14,bz0=null;for(const [x,z] of holes){if(Math.abs(x-cx-tx)<4&&Math.abs(z-cz-tz)<bd){bd=Math.abs(z-cz-tz);bz0=z-cz-tz;}}if(bz0!==null)dz.push(bz0);}
         const d=dz.length>=Math.max(2,idx.length*.3)?med(dz):0;for(const i of idx)rowDz[i]=d;}
-      // 每个键位吸附到 4 mm 内最近的孔
+      // 4 mm 内有孔算对上；只有偏差小于 SNAP_MM 才吸附过去。偏得更多的通常是多配列板的另一套孔，
+      // 或阶梯 Caps、1.5u 修饰键这类轴不在键帽中心的孔，键帽仍按配列放
       const offs=[],used=new Set();let cov=0,err=0;
       C.forEach(([cx,cz],i)=>{const px=cx+tx,pz=cz+tz+rowDz[i];let bd=4,bj=-1;holes.forEach(([x,z],j)=>{const d=Math.hypot(x-px,z-pz);if(d<bd){bd=d;bj=j;}});
-        if(bj>=0){cov++;err+=bd;used.add(bj);offs.push([holes[bj][0]-cx-tx,holes[bj][1]-cz-tz]);}else offs.push([0,rowDz[i]]);});
+        if(bj>=0){cov++;err+=bd;used.add(bj);}offs.push(bj>=0&&bd<SNAP_MM?[holes[bj][0]-cx-tx,holes[bj][1]-cz-tz]:[0,rowDz[i]]);});
       const hit=used.size,score=(holes.length-hit)+(C.length-cov)+err/Math.max(1,cov)*.1;
       if(!best||score<best.score)best={score,size:sz,bottom:bt,flip,tx,tz,hit,cov,n:C.length,err:err/Math.max(1,cov),offs};}}
   return best;}
@@ -497,7 +499,7 @@ function offer(filename,data){PENDING=[{filename,data}];$('dl').hidden=false;$('
 const PRESETS=[['p1','Rudy R2 · 背景纸',0,'studio',''],['p2','Rudy 金色 · 暗调',1,'dark',''],['p3','白黑 · 水泥台面',2,'concrete','AGY061'],['p4','Rudy R2 · 胡桃木',0,'walnut','ASV101'],['p5','金色点缀 · 毛毡',1,'mat','ABK010']]
   .map(([id,name,ci,scene,col])=>({id,name,preset:true,sample:true,caps:BUILTIN_CAPS[Math.min(ci,BUILTIN_CAPS.length-1)],scene,caseCol:col}));
 let GTAB='all',LOADED=null,BACK=null,SAVED=null;
-function comboNow(){return{kb:kbProfile(),sample:S.sample,fileName:S.fileName,caps:JSON.parse(JSON.stringify(S.caps)),scene:S.scene,caseCol:S.caseCol||'',cam:camera.position.toArray(),tgt:controls.target.toArray(),rot:[S.yaw||0,S.pitch||0]};}
+function comboNow(){return{kb:kbProfile(),sample:S.sample,fileName:S.fileName,caps:JSON.parse(JSON.stringify(S.caps)),scene:S.scene,caseCol:S.caseCol||'',cam:camera.position.toArray(),tgt:controls.target.toArray(),rot:[S.spinY||0,S.spinX||0]};}
 function smallShot(w,h){const u=snap(w,h);const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');const im=new Image();return new Promise(ok=>{im.onload=()=>{g.drawImage(im,0,0);ok(c.toDataURL('image/jpeg',.82));};im.onerror=()=>ok(u);im.src=u;});}
 function sceneN(k){return(SCENES.find(x=>x[0]===k)||SCENES[0])[1];}
 function prepSave(){$('svName').value=S.caps.name.replace(/^GMK\s*/,'').replace(/（.*$/,'')+' · '+sceneN(S.scene);$('svSum').textContent=(S.sample?'示例 BOT60':S.fileName)+' · '+(S.custom?'自定义 KLE':layoutName(S.size,S.bottom))+' · '+S.caps.name.replace(/（.*$/,'');$('svThumb').style.backgroundImage=`url(${snap(144,108)})`;setTimeout(()=>$('svName').select(),0);}
@@ -512,7 +514,7 @@ function applyCombo(c){let note='';
   if(c.scene){S.scene=c.scene;setScene();}
   if(c.caseCol!==undefined&&(c.caseCol||S.caseCol))applyQuick(c.caseCol);
   if(c.cam&&c.tgt){camera.position.fromArray(c.cam);controls.target.fromArray(c.tgt);controls.update();}else setView('iso');
-  S.yaw=c.rot?.[0]||0;S.pitch=c.rot?.[1]||0;applySpin();
+  S.spinY=c.rot?.[0]||0;S.spinX=c.rot?.[1]||0;applySpin();
   resetBake();renderUI();if(note)toast(note);}
 function comboList(){const mine=store('mlkr.combos');return GTAB==='mine'?mine:GTAB==='pick'?PRESETS:mine.concat(PRESETS);}
 function renderGal(){const mine=store('mlkr.combos'),list=comboList();
@@ -609,7 +611,7 @@ function setFog(){const s=S.scale||1;scene.fog=new THREE.Fog(scene.background,95
 
 // 拖动转键盘：左右绕竖轴转（接触阴影跟着转），上下绕键盘长边翻（看底面时键盘抬离桌面、阴影淡出）
 const _q=new THREE.Quaternion(),_qy=new THREE.Quaternion(),_ax=new THREE.Vector3(),_bx=new THREE.Box3(),_c=new THREE.Vector3(),_Y=new THREE.Vector3(0,1,0),_X=new THREE.Vector3(1,0,0);
-function applySpin(){const y=S.yaw||0,p=S.pitch||0;
+function applySpin(){const y=S.spinY||0,p=S.spinX||0;
   _qy.setFromAxisAngle(_Y,y);_q.setFromAxisAngle(_X,p);spin.quaternion.copy(_qy).multiply(_q);
   spin.position.set(0,0,0);spin.updateMatrixWorld(true);_bx.setFromObject(kb);
   if(Math.abs(p)<1e-4){spin.position.y=0;}else{_bx.getCenter(_c);const h=S.kbH||20;spin.position.set(-_c.x,h/2-_c.y,-_c.z);spin.updateMatrixWorld(true);_bx.setFromObject(kb);spin.position.y+=Math.max(0,4-_bx.min.y);}
@@ -617,11 +619,11 @@ function applySpin(){const y=S.yaw||0,p=S.pitch||0;
   ground.rotation.set(-Math.PI/2,0,y);ground.position.y=.4+spin.position.y;
   groundMat.uniforms.op.value=(S.shOp??.8)*Math.max(0,1-Math.abs(p)/.35);}
 function kbHeight(){const q=spin.quaternion.clone(),ps=spin.position.clone();spin.quaternion.identity();spin.position.set(0,0,0);spin.updateMatrixWorld(true);_bx.setFromObject(kb);S.kbH=_bx.isEmpty()?20:_bx.max.y-_bx.min.y;spin.quaternion.copy(q);spin.position.copy(ps);spin.updateMatrixWorld(true);}
-function resetSpin(){S.yaw=0;S.pitch=0;applySpin();}
+function resetSpin(){S.spinY=0;S.spinX=0;applySpin();}
 {const pts=new Map();let last=null;const el=renderer.domElement;
  el.addEventListener('pointerdown',e=>{pts.set(e.pointerId,1);last=pts.size===1?[e.clientX,e.clientY]:null;if(pts.size===1)el.setPointerCapture?.(e.pointerId);});
  el.addEventListener('pointermove',e=>{if(!last||pts.size!==1||!pts.has(e.pointerId))return;const dx=e.clientX-last[0],dy=e.clientY-last[1];last=[e.clientX,e.clientY];
-   S.yaw=(S.yaw||0)+dx*.009;S.pitch=Math.min(Math.PI*.5,Math.max(-Math.PI,(S.pitch||0)+dy*.009));applySpin();});
+   S.spinY=(S.spinY||0)+dx*.009;S.spinX=Math.min(Math.PI*.5,Math.max(-Math.PI,(S.spinX||0)+dy*.009));applySpin();});
  const up=e=>{pts.delete(e.pointerId);last=null;};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);}
 const VIEWS={iso:[340,300,430],front:[0,90,560],top:[0,640,40],side:[600,120,0],back:[-260,200,-470],under:[220,-420,300]};
 // 窄画面（手机、竖图）把相机拉远，整把键盘留在画面里
