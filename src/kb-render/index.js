@@ -106,7 +106,10 @@ const ENV={neutral:studioEnv('#ffffff'),warm:studioEnv('#ffe3c4'),room:pmrem.fro
 scene.environment=ENV.neutral;
 const camera=new THREE.PerspectiveCamera(30,1,5,8000);
 const controls=new OrbitControls(camera,renderer.domElement);
-controls.enableDamping=true;controls.target.set(0,22,0);controls.minDistance=120;controls.maxDistance=2400;
+controls.enableDamping=true;controls.target.set(0,22,0);controls.minDistance=120;controls.maxDistance=1400;
+// 不让相机转到桌面以下、也不拉到背景纸后面，否则画面只剩一片灰
+controls.maxPolarAngle=Math.PI*.47;controls.screenSpacePanning=false;
+controls.addEventListener('change',()=>{const t=controls.target,s=S.scale||1;const ty=Math.min(Math.max(t.y,0),120*s),tx=Math.min(Math.max(t.x,-300*s),300*s),tz=Math.min(Math.max(t.z,-200*s),200*s);if(ty!==t.y||tx!==t.x||tz!==t.z){const d=new THREE.Vector3(tx-t.x,ty-t.y,tz-t.z);t.add(d);camera.position.add(d);}});
 const key=new THREE.DirectionalLight(0xffffff,2.5);key.position.set(470,470,240);key.castShadow=false;
 key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-320,right:320,top:240,bottom:-240,near:50,far:1600});key.shadow.bias=-0.0004;key.shadow.normalBias=0.4;
 scene.add(key);
@@ -531,7 +534,7 @@ function sceneThumb(k){if(thumbCache[k])return thumbCache[k];const c=SCENES.find
 const surfCache={};function surfTex(k,rep){return surfCache[k]||(surfCache[k]=toTex(SURF[k](N0,1),rep,true));}
 const set=new THREE.Group();scene.add(set);
 // 无缝背景纸：地面 + 圆弧过渡 + 背板
-function sweepGeo(){const prof=[[3500,0],[-650,0]];for(let i=1;i<=16;i++){const a=i/16*Math.PI/2;prof.push([-650-Math.sin(a)*900,900-Math.cos(a)*900]);}prof.push([-1550,4200]);
+function sweepGeo(){const prof=[[3500,0],[-1500,0]];for(let i=1;i<=16;i++){const a=i/16*Math.PI/2;prof.push([-1500-Math.sin(a)*900,900-Math.cos(a)*900]);}prof.push([-2400,4200]);
   const X=5000,pos=[],uv=[],idx=[];let L=0;prof.forEach((p,i)=>{if(i)L+=Math.hypot(p[0]-prof[i-1][0],p[1]-prof[i-1][1]);for(const x of [-X,X]){pos.push(x,p[1],p[0]);uv.push(x/700,-L/700);}});
   for(let i=0;i<prof.length-1;i++){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;}
@@ -557,7 +560,7 @@ function setScene(){if(!SCENES.some(x=>x[0]===S.scene))S.scene='studio';const c=
 function setFog(){const s=S.scale||1;scene.fog=new THREE.Fog(scene.background,950*s,2900*s);}
 const VIEWS={iso:[340,300,430],front:[0,90,560],top:[0,640,40],side:[600,120,0],back:[-260,200,-470]};
 // 窄画面（手机、竖图）把相机拉远，整把键盘留在画面里
-function setView(k,asp){S.view=k;const s=(S.scale||1)*Math.max(1,(asp||camera.aspect||1.5)<1?1.05/(asp||camera.aspect):1.45/(asp||camera.aspect||1.5));camera.position.set(...VIEWS[k].map(v=>v*s));controls.target.set(0,18*s,0);controls.update();if(scene.background)setFog();
+function setView(k,asp){S.view=k;const s=(S.scale||1)*Math.max(1,(asp||camera.aspect||1.5)<1?1.05/(asp||camera.aspect):1.45/(asp||camera.aspect||1.5));camera.position.set(...VIEWS[k].map(v=>v*s));controls.maxDistance=Math.max(1400*(S.scale||1),camera.position.length()*1.35);controls.target.set(0,18*s,0);controls.update();if(scene.background)setFog();
   root.querySelectorAll('#mlkr-views button').forEach(b=>b.className='pill'+(b.dataset.k===S.view?' on':''));}
 function resize(){const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;const a0=camera.aspect;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();if(Math.abs(camera.aspect-a0)/a0>.1&&S.scale)setView(S.view);}
 const ro=new ResizeObserver(resize);ro.observe(stage);
