@@ -1465,5 +1465,5 @@ body.mlcv-kb-render-on #main-outlet > *:not(.mlcv-kb-render) {
   color: var(--primary-medium);
 }
 @media (max-width: 820px) {
-  .mlcv-kb-render { height: auto; border-radius: 0; border-width: 1px 0; }
+  .mlcv-kb-render { height: calc(100dvh - var(--header-offset, 60px)); min-height: 520px; margin: 0; border-radius: 0; border-width: 0; }
 }
