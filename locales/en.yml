@@ -51,6 +51,8 @@ en:
     supportedFormats: "Supported formats"
     previewLocalNote: "Files open in your browser and are not uploaded. To show everyone, open it and choose Share in a post."
     unsupportedFile: "This file type cannot be previewed."
+    kbRenderLoading: "Loading the keyboard renderer…"
+    kbRenderFailed: "The keyboard renderer could not load. Refresh the page and try again."
     resources: "Resources"
     publishResource: "Publish"
     previewLocalFile: "Preview"

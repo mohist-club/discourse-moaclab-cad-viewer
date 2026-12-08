@@ -1443,3 +1443,27 @@ body.mlcv-preview-modal.ig-desktop-app {
 
 // the pop-up: the viewer is the canvas, edge to edge inside its rounded frame
 body.mlcv-preview-modal .moaclab-cad-viewer-page { overflow: hidden; }
+
+// 键盘渲染页 /viewer?mode=render（0.15.0）：页面本身的样式在 assets/kb-render.js 里，以 .mlkr 为前缀
+body.mlcv-kb-render-on #main-outlet > *:not(.mlcv-kb-render) {
+  display: none !important;
+}
+.mlcv-kb-render {
+  height: calc(100dvh - var(--header-offset, 60px) - 2em);
+  min-height: 560px;
+  margin: 1em 0;
+  border: 1px solid var(--primary-low);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--secondary);
+}
+.mlcv-kb-render__status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--primary-medium);
+}
+@media (max-width: 820px) {
+  .mlcv-kb-render { height: auto; border-radius: 0; border-width: 1px 0; }
+}
