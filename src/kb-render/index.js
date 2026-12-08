@@ -45,7 +45,7 @@ const ANO=[['ARD091','#d4232a'],['ARD090','#a3322a'],['AOR070','#e0601a'],['AYW1
 const RALP=['9005','9003','9010','7016','7035','3020','2004','1023','6018','5015','5002','4005','3015','1015','8017','7001'];
 const PVD=[['PVD 金','#d4b062'],['PVD 玫瑰金','#d39a86'],['PVD 香槟','#d8c49e'],['PVD 黑','#2a2a2d'],['PVD 枪色','#585b61'],['PVD 青铜','#8c6a43'],['PVD 蓝','#3b5ea8'],['PVD 彩虹','#9aa0aa']];
 function palette(fin,mat){if(FINS[fin].raw)return[[MATS[mat].n+' 原色',MATS[mat].raw]];if(fin==='pvd')return PVD;if(fin.startsWith('ano'))return ANO;return RALP.map(c=>['RAL '+c,(RALT[c]||['#888'])[0]]);}
-const ROLES=[['top','上壳'],['bot','下壳'],['wt','配重'],['plate','定位板'],['other','其他（原色）'],['hide','隐藏']];
+const ROLES=[['top','上壳'],['bot','下壳'],['wt','配重'],['plate','定位板'],['other','图纸材质'],['hide','隐藏']];
 const ROLE_N=Object.fromEntries(ROLES);
 const DEF_ROLE={top:{mat:'al63',fin:'anoB',col:'ASV101',code:''},bot:{mat:'al63',fin:'anoB',col:'ASV101',code:''},wt:{mat:'brass',fin:'pol',col:'',code:''},plate:{mat:'al63',fin:'anoB',col:'ABK010',code:''}};
 // ---------- 键帽套装 ----------
@@ -100,14 +100,14 @@ stage.prepend(renderer.domElement);
 const scene=new THREE.Scene();
 const pmrem=new THREE.PMREMGenerator(renderer);
 function studioEnv(temp){const es=new THREE.Scene();es.background=new THREE.Color('#ffffff').multiplyScalar(.3);const pg=new THREE.PlaneGeometry(1,1);
-  for(const [p,w,h,i] of [[[-3,5,3],6,5,1.8],[[5,2,0],3,5,1.1],[[-2,1,-5],5,3,.85]]){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:new THREE.Color(temp).multiplyScalar(i),side:THREE.DoubleSide,toneMapped:false}));m.position.set(...p);m.scale.set(w,h,1);m.lookAt(0,0,0);es.add(m);}
+  for(const [p,w,h,i] of [[[-3,5,3],6,5,1.8],[[5,2,0],3,5,1.1],[[-2,1,-5],5,3,.85],[[0,1.2,6],7,2.5,.9],[[0,7,0],8,8,.6]]){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:new THREE.Color(temp).multiplyScalar(i),side:THREE.DoubleSide,toneMapped:false}));m.position.set(...p);m.scale.set(w,h,1);m.lookAt(0,0,0);es.add(m);}
   return pmrem.fromScene(es,.025,.1,30).texture;}
 const ENV={neutral:studioEnv('#ffffff'),warm:studioEnv('#ffe3c4'),room:pmrem.fromScene(new RoomEnvironment(),0.03).texture};
 scene.environment=ENV.neutral;
 const camera=new THREE.PerspectiveCamera(30,1,5,8000);
 const controls=new OrbitControls(camera,renderer.domElement);
 controls.enableDamping=true;controls.target.set(0,22,0);controls.minDistance=120;controls.maxDistance=2400;
-const key=new THREE.DirectionalLight(0xffffff,2.5);key.position.set(470,470,240);key.castShadow=true;
+const key=new THREE.DirectionalLight(0xffffff,2.5);key.position.set(470,470,240);key.castShadow=false;
 key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-320,right:320,top:240,bottom:-240,near:50,far:1600});key.shadow.bias=-0.0004;key.shadow.normalBias=0.4;
 scene.add(key);
 const rim=new THREE.DirectionalLight(0xffffff,0.8);rim.position.set(320,180,-380);scene.add(rim);
@@ -120,13 +120,13 @@ const rtS=new THREE.WebGLRenderTarget(bakeRes,bakeRes),rtA=[new THREE.WebGLRende
 const accMat=new THREE.ShaderMaterial({uniforms:{prev:{value:null},cur:{value:null},w:{value:1}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'varying vec2 vUv;uniform sampler2D prev,cur;uniform float w;void main(){float a=texture2D(cur,vUv).a;a=mix(texture2D(prev,vUv).a,a,w);gl_FragColor=vec4(0.,0.,0.,a);}',depthTest:false,depthWrite:false});
 const accScene=new THREE.Scene();accScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),accMat));
 const groundMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{map:{value:rtA[0].texture},op:{value:.8},col:{value:new THREE.Color('#2a2520')}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 vUv;uniform sampler2D map;uniform float op;uniform vec3 col;void main(){vec2 e=min(vUv,1.-vUv);float f=smoothstep(0.,.12,min(e.x,e.y));gl_FragColor=vec4(col,texture2D(map,vUv).a*op*f);}'});
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(BX,BZ),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=.05;scene.add(ground);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(BX,BZ),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=.4;groundMat.polygonOffset=true;groundMat.polygonOffsetFactor=-2;groundMat.polygonOffsetUnits=-2;scene.add(ground);
 let bakeN=0;const BAKE_MAX=96;function resetBake(){bakeN=0;}
 function halton(i,b){let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b);}return r;}
 const kb=new THREE.Group();scene.add(kb);
 function bakeStep(k){const rt=renderer.getRenderTarget(),cc=renderer.getClearColor(new THREE.Color()),ca=renderer.getClearAlpha();const bg=scene.background;scene.background=null;const hid=[];
   kb.traverse(o=>{if(o.isMesh){o.layers.enable(2);const m=o.material;if(!hid.includes(m)){hid.push(m);m._cw=m.colorWrite;m._dw=m.depthWrite;m.colorWrite=false;m.depthWrite=false;}}});
-  for(let s=0;s<k&&bakeN<BAKE_MAX;s++){const u=halton(bakeN+1,2),v=halton(bakeN+1,3);const az=Math.PI*(.82+(u-.5)*.28),el=(40+v*22)*Math.PI/180;const R=900;
+  for(let s=0;s<k&&bakeN<BAKE_MAX;s++){const u=halton(bakeN+1,2),v=halton(bakeN+1,3);const az=Math.PI*2*u,el=(62+v*24)*Math.PI/180;const R=900;
     bakeLight.position.set(R*Math.cos(az)*Math.cos(el),R*Math.sin(el),R*Math.sin(az)*Math.cos(el));bakeLight.visible=true;
     renderer.setClearColor(0,0);renderer.setRenderTarget(rtS);renderer.clear();renderer.render(scene,bakeCam);bakeLight.visible=false;
     accMat.uniforms.prev.value=rtA[bakeN%2].texture;accMat.uniforms.cur.value=rtS.texture;accMat.uniforms.w.value=1/(bakeN+1);
@@ -146,10 +146,31 @@ const roleMats={top:new THREE.MeshPhysicalMaterial(),bot:new THREE.MeshPhysicalM
 const model=new THREE.Group(),orient=new THREE.Group();model.add(orient);kb.add(model);
 const selBox=new THREE.BoxHelper(undefined,0x0095f6);selBox.visible=false;scene.add(selBox);
 function clearModel(){orient.clear();S.flip=false;S.yaw=false;S.rest=null;S.parts=[];S.sel=-1;selBox.visible=false;}
-function addPart(mesh,name,color){mesh.castShadow=mesh.receiveShadow=true;if(!mesh.geometry.attributes.uv)boxUV(mesh.geometry);
-  const own=new THREE.MeshPhysicalMaterial({color:color||'#9a9a9a',roughness:.5,metalness:0,side:THREE.DoubleSide});
-  S.parts.push({mesh,name:name||('零件 '+(S.parts.length+1)),role:guessRole(name),own});}
-function guessRole(n){n=(n||'').toLowerCase();if(/plate|定位板/.test(n))return'plate';if(/weight|配重|铜块/.test(n))return'wt';if(/top|upper|上壳/.test(n))return'top';if(/bottom|lower|下壳|case|外壳/.test(n))return'bot';if(/pcb|switch|轴|stab|卫星/.test(n))return'other';return'bot';}
+function addPart(mesh,name,color,matName,src){mesh.castShadow=mesh.receiveShadow=true;if(!mesh.geometry.attributes.uv)boxUV(mesh.geometry);
+  const own=new THREE.MeshPhysicalMaterial({color:color||'#9a9a9a',roughness:.5,metalness:0,side:THREE.DoubleSide});let mat='';
+  if(src&&src.isMeshStandardMaterial){own.metalness=src.metalness;own.roughness=src.roughness;mat=src.name||'';}
+  if(color&&!src){const r=matFromName(matName);mat=r.n;own.setValues(r.p);if(r.blast){own.normalMap=blastN;own.normalScale=new THREE.Vector2(.12*r.blast,.12*r.blast);own.roughnessMap=blastR;}}
+  const hasMat=!!color;S.parts.push({mesh,name:name||('零件 '+(S.parts.length+1)),role:guessRole(name)||(hasMat?'other':'bot'),own,mat});}
+function guessRole(n){n=(n||'').toLowerCase();if(/plate|定位板/.test(n))return'plate';if(/weight|配重|铜块/.test(n))return'wt';if(/top|upper|上壳/.test(n))return'top';if(/bottom|lower|下壳|case|外壳/.test(n))return'bot';if(/pcb|switch|轴|stab|卫星/.test(n))return'other';return null;}
+// 图纸外观名 → 材质：STEP 的 COLOUR_RGB 名字里常带「铝 - 喷砂」「黄铜 - 抛光」这类外观名
+function stepColourNames(buf){const t=new TextDecoder('latin1').decode(new Uint8Array(buf));const out=[];const re=/COLOUR_RGB\s*\(\s*'((?:[^']|'')*)'\s*,\s*([-\d.eE+]+)\s*,\s*([-\d.eE+]+)\s*,\s*([-\d.eE+]+)\s*\)/g;let m;
+  const dec=x=>x.replace(/''/g,"'").replace(/\\X2\\((?:[0-9A-F]{4})+)\\X0\\/gi,(_,h)=>String.fromCharCode(...h.match(/.{4}/g).map(v=>parseInt(v,16)))).replace(/\\X\\([0-9A-F]{2})/gi,(_,h)=>String.fromCharCode(parseInt(h,16)));
+  while((m=re.exec(t))){const c=new THREE.Color().setRGB(+m[2],+m[3],+m[4],THREE.SRGBColorSpace);out.push({name:dec(m[1]).trim(),c});}return out;}
+function nameForColor(list,c){let best=null,bd=.0004;for(const e of list){const d=(e.c.r-c.r)**2+(e.c.g-c.g)**2+(e.c.b-c.b)**2;if(d<bd){bd=d;best=e.name;}}return best;}
+function matFromName(raw){const n=(raw||'').toLowerCase();const pol=/抛光|镜面|polish|mirror|chrome/.test(n),gloss=/亮|gloss|shiny/.test(n),blast=/喷砂|哑|磨砂|美光|拉丝|blast|matte|satin|brush|bead/.test(n);
+  const rough=(a,b,c)=>pol?a:gloss?b:blast?c:c;let k,p,b=0;
+  if(/黄铜|brass/.test(n)){k='黄铜';p={metalness:1,roughness:rough(.08,.18,.38)};b=blast?1:0;}
+  else if(/红铜|紫铜|copper/.test(n)){k='红铜';p={metalness:1,roughness:rough(.08,.18,.38)};b=blast?1:0;}
+  else if(/不锈钢|stainless|steel|钢/.test(n)){k='不锈钢';p={metalness:1,roughness:rough(.07,.16,.36)};b=blast?1:0;}
+  else if(/钛|titan/.test(n)){k='钛';p={metalness:1,roughness:rough(.1,.2,.4)};b=blast?1:0;}
+  else if(/碳纤|carbon/.test(n)){k='碳纤维';p={metalness:0,roughness:.35,clearcoat:1,clearcoatRoughness:.08};}
+  else if(/pcb|fr-?4/.test(n)){k='FR4';p={metalness:0,roughness:.5};}
+  else if(/橡胶|硅胶|rubber|silicone/.test(n)){k='硅胶';p={metalness:0,roughness:.9};}
+  else if(/透明|clear|transparent|glass|玻璃|亚克力|acrylic/.test(n)){k='透明 PC';p={metalness:0,roughness:blast?.45:.05,transmission:.9,thickness:3};}
+  else if(/塑料|plastic|pc\b|聚碳|abs|pom|pbt|尼龙|nylon/.test(n)){k='塑料';p={metalness:0,roughness:rough(.15,.25,.55)};}
+  else if(/铝|alum/.test(n)){k='铝';p={metalness:.88,roughness:rough(.08,.17,.46)};b=pol||gloss?0:1;}
+  else{k='阳极铝';p={metalness:.88,roughness:.46};b=1;}
+  return{n:raw&&!/^opaque\(/i.test(raw)?raw:k+(b?' 喷砂':pol?' 抛光':''),p,blast:b};}
 function normalize(){orient.quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),(S.flip?Math.PI:0)+(S.yaw?Math.PI/2:0)).multiply(S.rest||new THREE.Quaternion()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),S.up==='z'?-Math.PI/2:0));orient.scale.setScalar(S.unit);orient.position.set(0,0,0);model.updateMatrixWorld(true);
   const b=new THREE.Box3().setFromObject(orient);const c=b.getCenter(new THREE.Vector3());orient.position.set(-c.x,-b.min.y,-c.z);model.updateMatrixWorld(true);frame();resetBake();}
 // 键盘长边转到左右方向（有的图纸长边沿 Y 轴画）
@@ -194,12 +215,12 @@ async function loadFile(f){const ext=(f.name.split('.').pop()||'').toLowerCase()
   try{const buf=await f.arrayBuffer();clearModel();
     if(ext==='step'||ext==='stp'||ext==='igs'||ext==='iges'){busy('正在转换 STEP（大文件可能要几十秒）…');await new Promise(r=>setTimeout(r,30));const oc=await occt();
       const res=(ext==='igs'||ext==='iges')?oc.ReadIgesFile(new Uint8Array(buf),null):oc.ReadStepFile(new Uint8Array(buf),{linearUnit:'millimeter',linearDeflectionType:'bounding_box_ratio',linearDeflection:.0006,angularDeflection:.25});
-      if(!res||!res.success||!res.meshes.length)throw new Error('STEP 转换失败');
+      if(!res||!res.success||!res.meshes.length)throw new Error('STEP 转换失败');const cn=(ext==='step'||ext==='stp')?stepColourNames(buf):[];
       res.meshes.forEach((m,i)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(m.attributes.position.array,3));if(m.attributes.normal)g.setAttribute('normal',new THREE.Float32BufferAttribute(m.attributes.normal.array,3));if(m.index)g.setIndex(m.index.array);if(!m.attributes.normal)g.computeVertexNormals();
-        const mesh=new THREE.Mesh(g);orient.add(mesh);addPart(mesh,m.name||('零件 '+(i+1)),m.color?new THREE.Color(m.color[0],m.color[1],m.color[2]):null);});
+        const mesh=new THREE.Mesh(g);orient.add(mesh);const col=m.color?new THREE.Color(m.color[0],m.color[1],m.color[2]):null;addPart(mesh,m.name||('零件 '+(i+1)),col,col&&nameForColor(cn,col));});
       S.up='z';S.unit=1;}
     else if(ext==='glb'||ext==='gltf'){const gl=await new Promise((ok,no)=>new GLTFLoader().parse(buf,'',ok,no));gl.scene.updateMatrixWorld(true);
-      gl.scene.traverse(o=>{if(o.isMesh){const g=o.geometry.clone().applyMatrix4(o.matrixWorld);const mesh=new THREE.Mesh(g);orient.add(mesh);addPart(mesh,o.name||o.parent?.name,o.material?.color);}});S.up='y';guessUnit();}
+      gl.scene.traverse(o=>{if(o.isMesh){const g=o.geometry.clone().applyMatrix4(o.matrixWorld);const mesh=new THREE.Mesh(g);orient.add(mesh);addPart(mesh,o.name||o.parent?.name,o.material?.color,'',o.material);}});S.up='y';guessUnit();}
     else if(ext==='stl'){const g=new STLLoader().parse(buf);g.computeVertexNormals();const mesh=new THREE.Mesh(g);orient.add(mesh);addPart(mesh,f.name.replace(/\.[^.]+$/,''));S.up='z';guessUnit();}
     else throw new Error('不支持的格式：'+ext);
     if(!S.parts.length)throw new Error('文件里没有可显示的网格');
@@ -358,7 +379,7 @@ function renderUI(){
   $('fileInfo').textContent=S.sample?'示例：BOT60 近似外形':`${S.fileName} · ${(S.fileSize/1048576).toFixed(1)} MB · ${S.parts.length} 个零件`;
   $('title').textContent=(S.sample?'BOT60 近似外形':S.fileName)+' · '+S.caps.name;
   // 零件
-  $('plist').innerHTML=S.parts.map((p,i)=>`<div class="prow${i===S.sel?' on':''}" data-i="${i}"><span class="dot" style="background:${p.role==='hide'?'transparent':'#'+(roleMats[p.role]||p.own).color.getHexString()}"></span><span class="nm" title="${esc(p.name)}">${esc(p.name)}</span><select data-i="${i}" aria-label="角色">${ROLES.map(([k,n])=>`<option value="${k}"${k===p.role?' selected':''}>${n}</option>`).join('')}</select></div>`).join('')||'<div class="prow"><span class="sub">还没有零件</span></div>';
+  $('plist').innerHTML=S.parts.map((p,i)=>`<div class="prow${i===S.sel?' on':''}" data-i="${i}"><span class="dot" style="background:${p.role==='hide'?'transparent':'#'+(roleMats[p.role]||p.own).color.getHexString()}"></span><span class="nm" title="${esc(p.name+(p.mat?' · '+p.mat:''))}">${esc(p.name)}${p.mat&&p.role==='other'?'<span class="sub"> · '+esc(p.mat)+'</span>':''}</span><select data-i="${i}" aria-label="角色">${ROLES.map(([k,n])=>`<option value="${k}"${k===p.role?' selected':''}>${n}</option>`).join('')}</select></div>`).join('')||'<div class="prow"><span class="sub">还没有零件</span></div>';
   // 外观
   const used=new Set(S.parts.map(p=>p.role));const er=S.editRole;
   chips($('roles'),ROLES.filter(([k])=>roleMats[k]).map(([k,n])=>[k,n+(used.has(k)?'':'（未用）')]),er,k=>{S.editRole=k;renderUI();});
@@ -379,7 +400,7 @@ function renderUI(){
   $('codeNote').textContent='RAL 色值按 RAL Classic 的常用 sRGB 近似，屏幕有偏差，以实物色卡为准。GMK 代码目前只收录 CP，其他请填 RAL 或十六进制。';
   if(document.activeElement!==$('accKeys'))$('accKeys').value=S.caps.accent||'';if(document.activeElement!==$('alphaKeys'))$('alphaKeys').value=S.caps.alpha||'';
   chips($('legStyle'),[['gmk','GMK 式（左上）'],['center','居中']],S.caps.legend,k=>{S.caps.legend=k;drawAtlas();renderUI();});
-  chips($('scenes'),[['studio','白棚'],['dark','暗调'],['warm','暖光桌面']],S.scene,k=>{S.scene=k;setScene();renderUI();});
+  chips($('scenes'),SCENES.map(x=>[x[0],x[1]]),S.scene,k=>{S.scene=k;setScene();renderUI();});
   chips($('views'),[['iso','等轴'],['front','正面'],['top','顶面'],['side','侧面'],['back','背面']],S.view,setView);
   $('views').querySelectorAll('button').forEach(b=>b.className='pill'+(b.dataset.k===S.view?' on':''));
   $('kbList').innerHTML='<option value="">已保存的键盘档案…</option>'+store('mlkr.kb').map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('');
@@ -439,14 +460,57 @@ $('kbList').onchange=e=>{const p=store('mlkr.kb')[+e.target.value];if(p)try{appl
 $('capSave').onclick=()=>{$('ioErr').textContent=storePut('mlkr.caps',S.caps)?'已保存键帽套装：'+S.caps.name:'这个页面不允许本地保存，请用导出 JSON。';renderUI();};
 $('capExport').onclick=()=>showJSON(S.caps,S.caps.name+'.keycaps.json');
 $('capImport').onchange=e=>{const f=e.target.files[0];if(f)importJSON(f);e.target.value='';};
+// ---------- 实景场景：程序生成的桌面材质 ----------
+function hash2(x,y){x|=0;y|=0;let h=(x*374761393+y*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967295;}
+// 可平铺噪声：格点按周期取模，贴图四边能无缝接上
+function vnoise(x,y,px,py){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);const X0=((xi%px)+px)%px,Y0=((yi%py)+py)%py,X1=(X0+1)%px,Y1=(Y0+1)%py;
+  const a=hash2(X0,Y0),b=hash2(X1,Y0),c=hash2(X0,Y1),d=hash2(X1,Y1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;}
+// sx、sy 是第一层格子的像素尺寸，要能整除贴图边长
+function fbm(x,y,sx,sy,o,N){let s=0,a=.5,f=1;for(let i=0;i<o;i++){s+=a*vnoise(x*f/sx,y*f/sy,N*f/sx,N*f/sy);f*=2;a*=.5;}return s/(1-Math.pow(.5,o));}
+function texCanvas(N,fn){const c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d'),d=g.createImageData(N,N),px=d.data,col=[0,0,0];
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){fn(x,y,col);const i=(y*N+x)*4;px[i]=col[0];px[i+1]=col[1];px[i+2]=col[2];px[i+3]=255;}g.putImageData(d,0,0);return c;}
+function toTex(c,rep,srgb){const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=8;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return t;}
+const mix=(a,b,t)=>a+(b-a)*t;
+const N0=1024;
+const SURF={
+  paper:N=>texCanvas(N,(x,y,c)=>{const n=fbm(x,y,128,128,3,N)*.6+hash2(x,y)*.4;const v=226+n*12;c[0]=v+2;c[1]=v;c[2]=v-3;}),
+  // 胡桃木：顺着长边的直纹 + 细导管 + 轻微色差
+  walnut:N=>texCanvas(N,(x,y,c)=>{const w=fbm(x,y,512,64,3,N);const r=.5+.5*Math.sin((y/N*36+w*2.2)*Math.PI*2);const ring=Math.pow(r,2.2);
+    const streak=fbm(x,y,256,2,2,N);const pore=hash2(x>>2,y)>.985?.7:1;const tone=fbm(x,y,1024,256,2,N);const t=Math.min(1,ring*.35+streak*.35+tone*.45);
+    c[0]=mix(52,104,t)*pore;c[1]=mix(36,72,t)*pore;c[2]=mix(27,50,t)*pore;}),
+  felt:N=>texCanvas(N,(x,y,c)=>{const n=hash2(x,y)*.45+fbm(x,y,4,4,2,N)*.35+fbm(x,y,128,128,2,N)*.2;const v=96+n*34;c[0]=v;c[1]=v+2;c[2]=v+5;}),
+  concrete:N=>texCanvas(N,(x,y,c)=>{const n=fbm(x,y,256,256,5,N),f=fbm(x,y,8,8,2,N),pit=hash2(x*3,y*7)>.998?.6:1;const v=(140+(n-.5)*50+(f-.5)*20)*pit;c[0]=v;c[1]=v-1;c[2]=v-4;}),
+  slate:N=>texCanvas(N,(x,y,c)=>{const n=fbm(x,y,256,128,5,N),f=hash2(x,y);const v=24+n*16+f*5;c[0]=v;c[1]=v+1;c[2]=v+3;})
+};
+const surfCache={};function surfTex(k,rep){return surfCache[k]||(surfCache[k]=toTex(SURF[k](N0),rep,true));}
+const set=new THREE.Group();scene.add(set);
+// 无缝背景纸：地面 + 圆弧过渡 + 背板
+function sweepGeo(){const prof=[[3500,0],[-650,0]];for(let i=1;i<=16;i++){const a=i/16*Math.PI/2;prof.push([-650-Math.sin(a)*900,900-Math.cos(a)*900]);}prof.push([-1550,4200]);
+  const X=5000,pos=[],uv=[],idx=[];let L=0;prof.forEach((p,i)=>{if(i)L+=Math.hypot(p[0]-prof[i-1][0],p[1]-prof[i-1][1]);for(const x of [-X,X]){pos.push(x,p[1],p[0]);uv.push(x/700,-L/700);}});
+  for(let i=0;i<prof.length-1;i++){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;}
+function floorMat(k,o){const m=new THREE.MeshPhysicalMaterial(Object.assign({map:surfTex(k,1),roughness:.6,metalness:0},o||{}));m.normalMap=blastN;m.normalScale=new THREE.Vector2(.05,.05);return m;}
+function buildSet(k){set.clear();const big=new THREE.PlaneGeometry(9000,9000);big.rotateX(-Math.PI/2);{const u=big.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*9000/700,u.getY(i)*9000/700);}
+  if(k==='paper'){set.add(new THREE.Mesh(sweepGeo(),floorMat('paper',{roughness:.85})));}
+  else if(k==='mat'){const w=new THREE.Mesh(big,floorMat('walnut',{roughness:.5,clearcoat:.35,clearcoatRoughness:.3}));w.position.y=-4;set.add(w);
+    const mg=new THREE.BoxGeometry(900,4,400);{const u=mg.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*900/300,u.getY(i)*400/300);}mg.translate(0,-2,30);
+    const fm=floorMat('felt',{roughness:.95,sheen:.6,sheenRoughness:.8,sheenColor:new THREE.Color('#b8bcc2')}),em=new THREE.MeshStandardMaterial({color:'#2b2d31',roughness:.8});const felt=new THREE.Mesh(mg,[em,em,fm,em,em,em]);set.add(felt);
+    }
+  else{const m=k==='walnut'?floorMat('walnut',{roughness:.5,clearcoat:.35,clearcoatRoughness:.3}):k==='slate'?floorMat('slate',{roughness:.42}):floorMat('concrete',{roughness:.8});set.add(new THREE.Mesh(big,m));}}
+const SCENES=[
+  ['studio','无缝背景纸',{set:'paper',bg:'#e9e7e2',env:'neutral',ei:1,key:2.2,kc:'#ffffff',sh:.5,sc:'#3a3632',exp:.95}],
+  ['walnut','胡桃木桌面',{set:'walnut',bg:'#3a2c23',env:'neutral',ei:.9,key:2.5,kc:'#fff1e0',sh:.62,sc:'#1b120c',exp:1}],
+  ['mat','毛毡桌垫',{set:'mat',bg:'#3a2c23',env:'neutral',ei:.95,key:2.5,kc:'#fff4e6',sh:.55,sc:'#141518',exp:1}],
+  ['concrete','水泥台面',{set:'concrete',bg:'#9d9b96',env:'neutral',ei:.95,key:2.4,kc:'#f4f6ff',sh:.55,sc:'#24221f',exp:.98}],
+  ['dark','暗调石材',{set:'slate',bg:'#101012',env:'neutral',ei:.5,key:3.2,kc:'#ffffff',sh:.75,sc:'#000000',exp:1}]];
 // ---------- 场景与视角 ----------
-function setScene(){const s=S.scene;
-  if(s==='studio'){scene.background=new THREE.Color('#e8e6e1');scene.environment=ENV.neutral;key.intensity=2.5;key.color.set('#ffffff');scene.environmentIntensity=1;groundMat.uniforms.op.value=.78;renderer.toneMappingExposure=.92;}
-  if(s==='dark'){scene.background=new THREE.Color('#151517');scene.environment=ENV.neutral;key.intensity=3.2;key.color.set('#ffffff');scene.environmentIntensity=.5;groundMat.uniforms.op.value=.9;renderer.toneMappingExposure=1;}
-  if(s==='warm'){scene.background=new THREE.Color('#e7dccd');scene.environment=ENV.warm;key.intensity=2.6;key.color.set('#ffe2bf');scene.environmentIntensity=.9;groundMat.uniforms.op.value=.8;renderer.toneMappingExposure=.95;}
-  stage.style.background='#'+scene.background.getHexString();stage.classList.toggle('dark',s==='dark');}
+function setScene(){if(!SCENES.some(x=>x[0]===S.scene))S.scene='studio';const c=SCENES.find(x=>x[0]===S.scene)[2];buildSet(c.set);
+  scene.background=new THREE.Color(c.bg);scene.environment=ENV[c.env];scene.environmentIntensity=c.ei;key.intensity=c.key;key.color.set(c.kc);
+  groundMat.uniforms.op.value=c.sh;groundMat.uniforms.col.value.set(c.sc);renderer.toneMappingExposure=c.exp;setFog();
+  stage.style.background=c.bg;stage.classList.toggle('dark',scene.background.getHSL({}).l<.4);}
+function setFog(){const s=S.scale||1;scene.fog=new THREE.Fog(scene.background,950*s,2900*s);}
 const VIEWS={iso:[340,300,430],front:[0,90,560],top:[0,640,40],side:[600,120,0],back:[-260,200,-470]};
-function setView(k){S.view=k;const s=S.scale||1;camera.position.set(...VIEWS[k].map(v=>v*s));controls.target.set(0,18*s,0);controls.update();
+function setView(k){S.view=k;const s=S.scale||1;camera.position.set(...VIEWS[k].map(v=>v*s));controls.target.set(0,18*s,0);controls.update();if(scene.background)setFog();
   root.querySelectorAll('#mlkr-views button').forEach(b=>b.className='pill'+(b.dataset.k===S.view?' on':''));}
 function resize(){const r=stage.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();}
 const ro=new ResizeObserver(resize);ro.observe(stage);
