@@ -1449,21 +1449,16 @@ body.mlcv-kb-render-on #main-outlet > *:not(.mlcv-kb-render) {
   display: none !important;
 }
 .mlcv-kb-render {
-  height: calc(100dvh - var(--header-offset, 60px) - 2em);
   min-height: 560px;
-  margin: 1em 0;
-  border: 1px solid var(--primary-low);
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--secondary);
+  margin: 0;
 }
 .mlcv-kb-render__status {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100%;
+  min-height: 560px;
   color: var(--primary-medium);
 }
 @media (max-width: 820px) {
-  .mlcv-kb-render { height: calc(100dvh - var(--header-offset, 60px)); min-height: 520px; margin: 0; border-radius: 0; border-width: 0; }
+  .mlcv-kb-render { min-height: 520px; }
 }
