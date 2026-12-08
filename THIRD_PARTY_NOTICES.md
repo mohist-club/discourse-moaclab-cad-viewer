@@ -19,3 +19,10 @@
 - `assets/cad-formats.js`：three.js r185 及其 `examples/jsm` 中的加载器（FBX、PLY、3MF、USD、Collada、3DS、VOX、G-code、3DM、GLTF、DRACO）、meshoptimizer 解码器和 fflate。来源 https://github.com/mrdoob/three.js ，许可 MIT（meshoptimizer MIT，fflate MIT）。
 - `assets/rhino3dm.js`、`assets/rhino3dm.wasm`：rhino3dm 8.35.0，未修改。来源 https://github.com/mcneel/rhino3dm ，许可 MIT。
 - `assets/cad-formats-ifc.js`、`assets/web-ifc.wasm`：web-ifc 0.0.81，未修改，打包进 `cad-formats-ifc.js`。来源 https://github.com/ThatOpen/engine_web-ifc ，许可 MPL-2.0；源码见上游仓库和 npm 包 `web-ifc`。
+
+## 键盘渲染页（`assets/kb-render.js`，0.15.0 起）
+
+- three.js r185 及 `examples/jsm` 中的 OrbitControls、RoomEnvironment、GLTFLoader、STLLoader。来源 https://github.com/mrdoob/three.js ，许可 MIT。
+- RAL Classic 色值表（`src/kb-render/ral-classic.json`）：取自 npm 包 `ral-colors` 1.0.1（https://github.com/ieskudero/ral-colors ），许可 MIT。RAL 是 RAL gGmbH 的商标，屏幕色值只是近似。
+- 键帽网格（`src/kb-render/cherry-caps.json`）：按 KeyV2（https://github.com/rsheldiii/KeyV2 ，GPL-3.0）公开的 Cherry 尺寸参数，仿照 OPK（https://github.com/cubiq/OPK ，Apache-2.0）的建模步骤，用 CadQuery 自行生成；没有复制两者的代码或模型文件。
+- STEP / IGES 转换在运行时加载插件已发布的 occt-import-js（`/plugins/discourse-moaclab-tools/viewer/v055/`），本组件不包含它。

@@ -51,6 +51,8 @@ zh_CN:
     supportedFormats: "支持的格式"
     previewLocalNote: "文件只在你的浏览器里打开，不会上传。想给大家看，打开后点「发帖分享」。"
     unsupportedFile: "这种文件不能在线预览。"
+    kbRenderLoading: "正在加载键盘渲染…"
+    kbRenderFailed: "键盘渲染没有加载成功，请刷新页面再试。"
     resources: "资源"
     publishResource: "发布"
     previewLocalFile: "预览"

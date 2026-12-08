@@ -12,6 +12,7 @@ import { meshesToGlb } from "../lib/cad-glb-export";
 import installResourcePage from "../lib/cad-resources";
 import installCategoryRedirect from "../lib/cad-category-redirect";
 import { VIEWABLE_RE, canPreview, formatAssets, nativeFilePicker, pickPreviewFile } from "../lib/cad-formats";
+import installKbRender, { isKbRenderRoute } from "../lib/cad-kb-render";
 
 export default apiInitializer((api) => {
   const NS = "moaclab-cad-viewer";
@@ -25,7 +26,7 @@ export default apiInitializer((api) => {
   };
   const isRoute = () => {
     const url = new URL(window.location.href);
-    return url.pathname === "/viewer" && (
+    return url.pathname === "/viewer" && url.searchParams.get("mode") !== "render" && (
       url.searchParams.get("mode") === "preview" || url.searchParams.get("embed") === "1" ||
       ["id", "upload", "url"].some((key) => url.searchParams.has(key))
     );
@@ -87,7 +88,7 @@ export default apiInitializer((api) => {
   rememberDrawingLibrary(api);
   installLibrarySource(api, Number(themeSettings.library_category_id ?? 9) || 0);
   const enhanceLibrary = installLibraryActions(api, t);
-  const isLibrary = () => window.location.pathname === "/viewer" && !isRoute();
+  const isLibrary = () => window.location.pathname === "/viewer" && !isRoute() && !isKbRenderRoute();
   const libraryCategoryId = Number(themeSettings.library_category_id ?? 9) || 0;
   const resources = (themeSettings.resources_page ?? true) && libraryCategoryId
     ? installResourcePage(api, { t, categoryId: libraryCategoryId, filePicker: enhanceLibrary.filePicker, openFile: enhanceLibrary.openFile })
@@ -912,6 +913,11 @@ export default apiInitializer((api) => {
   }
 
   function syncRoute() {
+    if (isKbRenderRoute()) {
+      syncSidebar(true); close(); resources?.unmount(); kbRender.mount();
+      return;
+    }
+    kbRender.unmount();
     if (isRoute()) {
       routeClasses();
       // the pop-up keeps the resources page underneath it
@@ -923,6 +929,7 @@ export default apiInitializer((api) => {
     }
   }
 
+  const kbRender = installKbRender({ themeSettings, assetBase: ASSET_BASE, t });
   window.addEventListener("popstate", syncRoute);
   window.addEventListener("resize", scheduleFit, { passive: true });
   state.observer = new MutationObserver(() => {

@@ -1,0 +1,360 @@
+// Keyboard render page (/viewer?mode=render). Built into assets/kb-render.js by
+// scripts/build-formats.mjs; do not edit the asset. Swap a keyboard drawing
+// (STEP/IGES via the plugin runtime's occt-import-js, GLB, STL) and a keycap
+// set by colour code (RAL Classic / hex), then render a studio picture.
+// Keycap meshes: GMK Cherry dimensions (KeyV2's cherry parameters), solids
+// generated with CadQuery after OPK's method (scripts in the Moaclab project).
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
+import CAPS_DATA from "./cherry-caps.json";
+import RAL_DATA from "./ral-classic.json";
+
+const CSS = ".mlkr{color-scheme:light;--bg:#fff;--ink:#0c1014;--mute:#737373;--line:#dbdbdb;--soft:#efefef;--blue:#0095f6;--red:#ed4956}.mlkr,.mlkr *{box-sizing:border-box;min-width:0}.mlkr button,.mlkr select,.mlkr input,.mlkr textarea{color:var(--ink);text-transform:none;letter-spacing:normal;line-height:1.3;margin:0;box-sizing:border-box}.mlkr select,.mlkr input[type=text]{max-width:100%;min-height:0}.mlkr input[type=checkbox]{margin:0}.mlkr label{margin:0}.mlkr b{font-weight:600}.mlkr{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,\"PingFang SC\",\"Helvetica Neue\",\"Microsoft YaHei\",sans-serif;overflow-x:clip}.mlkr .app{display:flex;height:100%;min-height:560px}.mlkr .stage{flex:1;position:relative;background:#e8e6e1}.mlkr .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}.mlkr .hd{position:absolute;left:20px;top:16px;pointer-events:none;max-width:calc(100% - 40px)}.mlkr .hd b{font-size:17px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mlkr .hd span{font-size:12px;color:var(--mute)}.mlkr .views{position:absolute;left:16px;bottom:16px;display:flex;gap:6px;flex-wrap:wrap}.mlkr .pill{height:34px;padding:0 14px;border:0;border-radius:17px;background:#fff;font:inherit;font-size:13px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.08)}.mlkr .pill.on{background:var(--ink);color:#fff}.mlkr .stage.dark .hd{color:#fff}.mlkr .stage.dark .hd span{color:#b5b5b5}.mlkr .stage.dark .pill{background:#2a2a2e;color:#fff}.mlkr .stage.dark .pill.on{background:#fff;color:#0c1014}.mlkr .drop{position:absolute;inset:12px;border:2px dashed var(--blue);border-radius:12px;background:rgba(0,149,246,.06);display:none;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:var(--blue);pointer-events:none}.mlkr .stage.over .drop{display:flex}.mlkr .busy{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(12,16,20,.86);color:#fff;padding:12px 18px;border-radius:10px;font-size:13px;display:none}.mlkr .busy.on{display:block}.mlkr .kpanel{width:380px;flex:none;border-left:1px solid var(--line);display:flex;flex-direction:column;background:#fff}.mlkr .ktabs{display:flex;border-bottom:1px solid var(--line)}.mlkr .ktabs button{flex:1;height:48px;border:0;background:none;font:inherit;font-size:14px;color:var(--mute);cursor:pointer;border-bottom:2px solid transparent}.mlkr .ktabs button.on{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}.mlkr .scroll{flex:1;overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:20px}.mlkr .pane{display:none;flex-direction:column;gap:20px}.mlkr .pane.on{display:flex}.mlkr .sec{display:flex;flex-direction:column;gap:8px}.mlkr .sec>b,.mlkr .krow>b{font-size:14px}.mlkr .krow{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.mlkr .sub{font-size:12px;color:var(--mute)}.mlkr .kerr{font-size:12px;color:var(--red)}.mlkr .chips{display:flex;flex-wrap:wrap;gap:6px}.mlkr .chip{min-height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:#fff;font:inherit;font-size:13px;cursor:pointer}.mlkr .chip.on{border-color:var(--ink);font-weight:600}.mlkr .chip:disabled{color:#b8b8b8;cursor:not-allowed;background:#fafafa}.mlkr .plist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;max-height:236px;overflow:auto}.mlkr .prow{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--soft);cursor:pointer}.mlkr .prow:last-child{border-bottom:0}.mlkr .prow.on{background:#f0f7ff}.mlkr .prow .nm{flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mlkr select,.mlkr input[type=text],.mlkr textarea{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff;color:var(--ink)}.mlkr select{height:32px}.mlkr textarea{width:100%;min-height:110px;font-family:ui-monospace,Menlo,monospace;font-size:11px;resize:vertical}.mlkr .dot{width:18px;height:18px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}.mlkr .sw{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:9px}.mlkr .sw button{aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}.mlkr .sw button.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}.mlkr .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mlkr .code{display:flex;flex-direction:column;gap:4px}.mlkr .code label{font-size:12px;color:var(--mute)}.mlkr .code div{display:flex;align-items:center;gap:6px}.mlkr .code input{flex:1;width:100%}.mlkr .code small{font-size:11px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mlkr .code small.bad{color:var(--red)}.mlkr .kbtn{height:40px;border:0;border-radius:8px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0 16px;text-decoration:none}.mlkr .kbtn.blue{background:var(--blue);color:#fff}.mlkr .kbtn.grey{background:var(--soft);color:var(--ink)}.mlkr .kbtn.sm{height:34px;font-size:13px;padding:0 12px}.mlkr .btns{display:flex;flex-wrap:wrap;gap:8px}.mlkr .kbtn:focus-visible,.mlkr .chip:focus-visible,.mlkr .pill:focus-visible,.mlkr .ktabs button:focus-visible,.mlkr .sw button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}.mlkr .sl{display:grid;grid-template-columns:52px 1fr 64px;align-items:center;gap:8px;font-size:12px;color:var(--mute)}.mlkr .sl input[type=range]{width:100%}.mlkr .sl output{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}.mlkr details summary{cursor:pointer;font-size:13px;color:var(--mute)}.mlkr .foot{border-top:1px solid var(--line);padding:14px 20px;display:flex;flex-direction:column;gap:8px}.mlkr .foot .sum{font-size:12px;color:var(--mute)}.mlkr .kmodal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:24px;z-index:5}.mlkr .kmodal.open{display:flex}.mlkr .kcard{background:#fff;border-radius:12px;max-width:min(1100px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;width:100%}.mlkr .kcard img{display:block;max-width:100%;max-height:70vh;object-fit:contain;background:#f3f3f3}.mlkr .kcard .kbar{display:flex;align-items:center;gap:10px;padding:12px 16px;flex-wrap:wrap}.mlkr .kcard .kbar span{flex:1;font-size:13px;color:var(--mute)}.mlkr .kcard textarea{margin:0 16px;width:auto;min-height:240px}@media(max-width:820px){.mlkr .app{flex-direction:column;height:auto}.mlkr .stage{height:56vh;min-height:340px;flex:none}.mlkr .kpanel{width:auto;border-left:0;border-top:1px solid var(--line)}.mlkr .scroll{overflow:visible}}";
+const HTML = "<div class=\"app\"> <section class=\"stage\" id=\"mlkr-stage\" aria-label=\"实时渲染\"> <div class=\"hd\"><b id=\"mlkr-title\">键盘渲染 · 最小验证</b><span id=\"mlkr-subtitle\">拖入 STEP / GLB / STL 键盘图纸，或先用示例 · 拖动旋转，滚轮缩放</span></div> <div class=\"views\" id=\"mlkr-views\"></div> <div class=\"drop\">松开即可载入键盘图纸</div> <div class=\"busy\" id=\"mlkr-busy\"></div> </section> <aside class=\"kpanel\"> <div class=\"ktabs\" role=\"tablist\" id=\"mlkr-tabs\"><button type=\"button\" data-k=\"kb\" class=\"on\">键盘</button><button type=\"button\" data-k=\"cap\">键帽</button><button type=\"button\" data-k=\"out\">档案与出图</button></div> <div class=\"scroll\"> <!-- 键盘 --> <div class=\"pane on\" id=\"mlkr-pane-kb\"> <div class=\"sec\"><div class=\"krow\"><b>键盘图纸</b><span class=\"sub\" id=\"mlkr-fileInfo\">示例：BOT60 近似外形</span></div> <div class=\"btns\"><label class=\"kbtn blue sm\">选择文件<input type=\"file\" id=\"mlkr-file\" accept=\".step,.stp,.igs,.iges,.glb,.gltf,.stl\" hidden></label><button class=\"kbtn grey sm\" id=\"mlkr-sample\" type=\"button\">用示例</button></div> <span class=\"sub\">STEP 在浏览器里转换，不上传。也可以直接拖进左侧画布。</span> <div class=\"grid2\"><label class=\"sub\">单位 <select id=\"mlkr-unit\"><option value=\"1\">毫米</option><option value=\"10\">厘米</option><option value=\"25.4\">英寸</option><option value=\"1000\">米</option></select></label> <label class=\"sub\">朝上的轴 <select id=\"mlkr-up\"><option value=\"y\">Y 向上</option><option value=\"z\">Z 向上</option></select></label></div> </div> <div class=\"sec\"><div class=\"krow\"><b>零件</b><span class=\"sub\">点零件或在画布里点选，给它指定角色</span></div><div class=\"plist\" id=\"mlkr-plist\"></div></div> <div class=\"sec\"><div class=\"krow\"><b>外观</b><span class=\"sub\" id=\"mlkr-roleNote\"></span></div><div class=\"chips\" id=\"mlkr-roles\"></div> <label class=\"sub\" style=\"display:flex;gap:8px;align-items:center\"><input type=\"checkbox\" id=\"mlkr-link\" checked>上壳、下壳同材料同色</label> <div class=\"chips\" id=\"mlkr-mats\"></div><div class=\"chips\" id=\"mlkr-fins\"></div> <div class=\"sw\" id=\"mlkr-cols\"></div> <div class=\"code\"><label for=\"mlkr-roleCode\">或输入色号（RAL 四位数字 / #十六进制）</label><div><span class=\"dot\" id=\"mlkr-roleDot\"></span><input type=\"text\" id=\"mlkr-roleCode\" placeholder=\"例如 RAL 5003 或 #2a3756\"></div><small id=\"mlkr-roleCodeInfo\"></small></div> </div> <div class=\"sec\"><b>配列</b><div class=\"chips\" id=\"mlkr-presets\"></div> <details><summary>粘贴 KLE 配列 JSON（keyboard-layout-editor.com 的 Raw data）</summary><textarea id=\"mlkr-kle\" spellcheck=\"false\"></textarea><div class=\"btns\" style=\"margin-top:6px\"><button class=\"kbtn grey sm\" id=\"mlkr-kleApply\" type=\"button\">应用配列</button><span class=\"kerr\" id=\"mlkr-kleErr\"></span></div></details> </div> <div class=\"sec\"><div class=\"krow\"><b>键帽对位</b><button class=\"kbtn grey sm\" id=\"mlkr-auto\" type=\"button\">自动对位</button></div> <span class=\"sub\" id=\"mlkr-alignNote\">有「定位板」角色时按定位板的位置和倾角对齐，否则按整机顶部。</span> <div class=\"sl\">左右<input type=\"range\" id=\"mlkr-ax\" min=\"-60\" max=\"60\" step=\"0.1\"><output id=\"mlkr-oax\"></output></div> <div class=\"sl\">前后<input type=\"range\" id=\"mlkr-az\" min=\"-60\" max=\"60\" step=\"0.1\"><output id=\"mlkr-oaz\"></output></div> <div class=\"sl\">高度<input type=\"range\" id=\"mlkr-ay\" min=\"0\" max=\"60\" step=\"0.1\"><output id=\"mlkr-oay\"></output></div> <div class=\"sl\">倾角<input type=\"range\" id=\"mlkr-at\" min=\"-5\" max=\"15\" step=\"0.1\"><output id=\"mlkr-oat\"></output></div> <label class=\"sub\" style=\"display:flex;gap:8px;align-items:center\"><input type=\"checkbox\" id=\"mlkr-showCaps\" checked>显示键帽</label> </div> </div> <!-- 键帽 --> <div class=\"pane\" id=\"mlkr-pane-cap\"> <div class=\"sec\"><div class=\"krow\"><b>键帽套装</b><span class=\"sub\">外形：GMK Cherry（R1–R4）</span></div> <select id=\"mlkr-capSel\"></select> <label class=\"sub\">套装名<input type=\"text\" id=\"mlkr-capName\" style=\"width:100%;margin-top:4px\"></label></div> <div class=\"sec\"><div class=\"krow\"><b>色号</b><span class=\"sub\">RAL 四位数字、GMK 代码或 #十六进制</span></div> <div class=\"grid2\" id=\"mlkr-codes\"></div> <span class=\"sub\" id=\"mlkr-codeNote\"></span></div> <div class=\"sec\"><b>键位分组</b> <label class=\"sub\">点缀键（按键面字符，逗号分隔）<input type=\"text\" id=\"mlkr-accKeys\" style=\"width:100%;margin-top:4px\" placeholder=\"Esc, Enter\"></label> <label class=\"sub\">修饰位但用字母色的键<input type=\"text\" id=\"mlkr-alphaKeys\" style=\"width:100%;margin-top:4px\" placeholder=\"\\\"></label> <span class=\"sub\">其余规则：宽于 1u 的键、Esc / Fn / 方向键等单词或箭头键、最下排（空格除外）用修饰色。</span></div> <div class=\"sec\"><b>字符</b><div class=\"chips\" id=\"mlkr-legStyle\"></div></div> </div> <!-- 档案与出图 --> <div class=\"pane\" id=\"mlkr-pane-out\"> <div class=\"sec\"><b>场景</b><div class=\"chips\" id=\"mlkr-scenes\"></div></div> <div class=\"sec\"><div class=\"krow\"><b>键盘档案</b><span class=\"sub\">零件角色、外观、配列、对位</span></div> <div class=\"btns\"><button class=\"kbtn grey sm\" id=\"mlkr-kbSave\" type=\"button\">保存到本页</button><button class=\"kbtn grey sm\" id=\"mlkr-kbExport\" type=\"button\">导出 JSON</button><label class=\"kbtn grey sm\">导入 JSON<input type=\"file\" id=\"mlkr-kbImport\" accept=\".json,application/json\" hidden></label></div> <select id=\"mlkr-kbList\"></select><span class=\"sub\">档案不含模型文件本身；换图纸时先载入模型，再选档案。</span></div> <div class=\"sec\"><div class=\"krow\"><b>键帽套装档案</b><span class=\"sub\">色号、分组、字符</span></div> <div class=\"btns\"><button class=\"kbtn grey sm\" id=\"mlkr-capSave\" type=\"button\">保存到本页</button><button class=\"kbtn grey sm\" id=\"mlkr-capExport\" type=\"button\">导出 JSON</button><label class=\"kbtn grey sm\">导入 JSON<input type=\"file\" id=\"mlkr-capImport\" accept=\".json,application/json\" hidden></label></div></div> <span class=\"kerr\" id=\"mlkr-ioErr\"></span> </div> </div> <div class=\"foot\"><span class=\"sum\" id=\"mlkr-sum\"></span> <button class=\"kbtn blue\" id=\"mlkr-shot\" type=\"button\">生成渲染图</button> </div> </aside> </div> <div class=\"kmodal\" id=\"mlkr-modal\" role=\"dialog\" aria-modal=\"true\" aria-label=\"渲染图\"> <div class=\"kcard\"><img id=\"mlkr-shotImg\" alt=\"渲染图\"><textarea id=\"mlkr-jsonOut\" spellcheck=\"false\" readonly hidden></textarea> <div class=\"kbar\"><span id=\"mlkr-shotInfo\"></span><button class=\"kbtn grey\" id=\"mlkr-dl\" type=\"button\" hidden>下载</button><button class=\"kbtn blue\" id=\"mlkr-shotClose\" type=\"button\">关闭</button></div> </div> </div>";
+
+export function mount(root, opts) {
+if (!document.getElementById("mlkr-style")) { const st = document.createElement("style"); st.id = "mlkr-style"; st.textContent = CSS; document.head.append(st); }
+root.classList.add("mlkr");
+root.innerHTML = HTML;
+
+const $=id=>root.querySelector('#mlkr-'+id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let RALT=RAL_DATA;
+// ---------- 色号 ----------
+const GMK={CP:['#ece8e1','GMK CP（取自官方渲染，非官方色值）']};
+function resolveCode(code){const s=String(code||'').trim();if(!s)return null;let m;
+  if((m=s.match(/^#?([0-9a-f]{6})$/i)))return{hex:'#'+m[1].toLowerCase(),name:'#'+m[1].toLowerCase()};
+  if((m=s.match(/^(?:RAL\s*)?(\d{4})$/i))&&RALT[m[1]])return{hex:RALT[m[1]][0],name:'RAL '+m[1]+' '+RALT[m[1]][1]};
+  const g=GMK[s.toUpperCase()];if(g)return{hex:g[0],name:g[1]};return null;}
+// ---------- 外壳材料与工艺 ----------
+const MATS={al63:{n:'6063 铝',raw:'#d3d5d9'},al75:{n:'7075 铝',raw:'#cbcdd1'},ss:{n:'不锈钢',raw:'#c3c5c8'},brass:{n:'黄铜',raw:'#d9b468'},cu:{n:'红铜',raw:'#d2885a'},pc:{n:'PC / 塑料',raw:'#e9e9e9'}};
+const FINS={
+  anoB:{n:'阳极喷砂',m:['al63','al75'],p:{metalness:.88,roughness:.46},blast:1},
+  anoG:{n:'阳极亮面',m:['al63','al75'],p:{metalness:.9,roughness:.17}},
+  sprM:{n:'喷涂哑光',m:['al63','al75','ss','pc'],p:{metalness:0,roughness:.62},blast:.5},
+  sprG:{n:'烤漆亮光',m:['al63','al75','ss','brass','cu','pc'],p:{metalness:0,roughness:.32,clearcoat:1,clearcoatRoughness:.04}},
+  pvd:{n:'PVD 镀膜',m:['ss','brass'],p:{metalness:1,roughness:.13}},
+  rawB:{n:'原色喷砂',m:['al63','al75','ss','brass','cu'],p:{metalness:1,roughness:.4},blast:1,raw:1},
+  pol:{n:'镜面抛光',m:['ss','brass','cu','al63'],p:{metalness:1,roughness:.05},raw:1},
+  frost:{n:'磨砂半透',m:['pc'],p:{metalness:0,roughness:.55,transmission:.6,thickness:3},raw:1}
+};
+const ANO=[['ARD091','#d4232a'],['ARD090','#a3322a'],['AOR070','#e0601a'],['AYW110','#d6dc4a'],['AGR050','#a9dcc0'],['AGR051','#6ccc4c'],['AGR052','#7d7a2e'],['AGR053','#1e4a35'],['CGR774','#3fbfb6'],['ABL025','#a9c3e4'],['ABL020','#4d6078'],['ABL023','#2f6fd0'],['ABL022','#2340a8'],['CBL790','#2d3f9e'],['ABL024','#2aae94'],['APR002','#c9b8dc'],['APR003','#3b2c78'],['APR001','#2f2a5e'],['APK080','#e2b2ae'],['APK081','#b02a86'],['AGD041','#d9b088'],['AGD040','#b6926e'],['ABR030','#4a3029'],['CGY819','#8aa0b4'],['AGY061','#75777d'],['ASV101','#e9e8e4'],['ASV100','#d4d0c4'],['ABK010','#1d1f20']];
+const RALP=['9005','9003','9010','7016','7035','3020','2004','1023','6018','5015','5002','4005','3015','1015','8017','7001'];
+const PVD=[['PVD 金','#d4b062'],['PVD 玫瑰金','#d39a86'],['PVD 香槟','#d8c49e'],['PVD 黑','#2a2a2d'],['PVD 枪色','#585b61'],['PVD 青铜','#8c6a43'],['PVD 蓝','#3b5ea8'],['PVD 彩虹','#9aa0aa']];
+function palette(fin,mat){if(FINS[fin].raw)return[[MATS[mat].n+' 原色',MATS[mat].raw]];if(fin==='pvd')return PVD;if(fin.startsWith('ano'))return ANO;return RALP.map(c=>['RAL '+c,(RALT[c]||['#888'])[0]]);}
+const ROLES=[['top','上壳'],['bot','下壳'],['wt','配重'],['plate','定位板'],['other','其他（原色）'],['hide','隐藏']];
+const ROLE_N=Object.fromEntries(ROLES);
+const DEF_ROLE={top:{mat:'al63',fin:'anoB',col:'ASV101',code:''},bot:{mat:'al63',fin:'anoB',col:'ASV101',code:''},wt:{mat:'brass',fin:'pol',col:'',code:''},plate:{mat:'al63',fin:'anoB',col:'ABK010',code:''}};
+// ---------- 键帽套装 ----------
+const CODE_KEYS=[['baseBg','字母键底色'],['baseLeg','字母键字色'],['modBg','修饰键底色'],['modLeg','修饰键字色'],['accBg','点缀键底色'],['accLeg','点缀键字色']];
+const BUILTIN_CAPS=[
+  {type:'moaclab-keycaps',version:1,name:'GMK Rudy R2（Standard Base）',profile:'cherry',colors:{baseBg:'CP',baseLeg:'RAL 5003',modBg:'RAL 5003',modLeg:'CP',accBg:'RAL 1002',accLeg:'RAL 5003'},accent:'Esc, Enter',alpha:'\\',legend:'gmk'},
+  {type:'moaclab-keycaps',version:1,name:'示例：白黑（RAL 9003 / 9005）',profile:'cherry',colors:{baseBg:'RAL 9003',baseLeg:'RAL 9005',modBg:'RAL 7035',modLeg:'RAL 9005',accBg:'RAL 3020',accLeg:'RAL 9003'},accent:'Esc',alpha:'',legend:'gmk'}
+];
+// ---------- 配列预设（KLE 格式） ----------
+const K=(w,l)=>w===1?[l]:[{w},l];
+const flat=a=>a.flatMap(x=>Array.isArray(x)?x:[x]);
+const NUM=['~\n`','!\n1','@\n2','#\n3','$\n4','%\n5','^\n6','&\n7','*\n8','(\n9',')\n0','_\n-','+\n='];
+const QW=['Q','W','E','R','T','Y','U','I','O','P','{\n[','}\n]'],AS=['A','S','D','F','G','H','J','K','L',':\n;','"\n\''],ZX=['Z','X','C','V','B','N','M','<\n,','>\n.','?\n/'];
+const PRESETS={
+  wk60:['60% WK',[flat(['Esc',...NUM.slice(1),K(2,'Backspace')]),flat([K(1.5,'Tab'),...QW,K(1.5,'|\n\\')]),flat([K(1.75,'Caps Lock'),...AS,K(2.25,'Enter')]),flat([K(2.25,'Shift'),...ZX,K(2.75,'Shift')]),flat([K(1.5,'Ctrl'),'Win',K(1.5,'Alt'),K(7,''),K(1.5,'Alt'),'Fn',K(1.5,'Ctrl')])]],
+  hhkb:['60% HHKB',[flat(['Esc',...NUM.slice(1),'|\n\\','~\n`']),flat([K(1.5,'Tab'),...QW,K(1.5,'Backspace')]),flat([K(1.75,'Ctrl'),...AS,K(2.25,'Enter')]),flat([K(2.25,'Shift'),...ZX,K(1.75,'Shift'),'Fn']),flat([{x:1.5},'Win',K(1.5,'Alt'),K(6,''),K(1.5,'Alt'),'Win'])]],
+  p65:['65%',[flat(['Esc',...NUM.slice(1),K(2,'Backspace'),'Home']),flat([K(1.5,'Tab'),...QW,K(1.5,'|\n\\'),'PgUp']),flat([K(1.75,'Caps Lock'),...AS,K(2.25,'Enter'),'PgDn']),flat([K(2.25,'Shift'),...ZX,K(1.75,'Shift'),'↑','End']),flat([K(1.25,'Ctrl'),K(1.25,'Win'),K(1.25,'Alt'),K(6.25,''),'Alt','Fn','Ctrl','←','↓','→'])]]
+};
+function parseKLE(data){const rows=data.filter(r=>Array.isArray(r));if(!rows.length)throw new Error('没有找到按键行');const keys=[];let y=0;
+  rows.forEach(row=>{let x=0,w=1,h=1;for(const it of row){if(it&&typeof it==='object'){if(it.x)x+=it.x;if(it.y)y+=it.y;if(it.w)w=it.w;if(it.h)h=it.h;}else{keys.push({x,y,w,h,lab:String(it)});x+=w;w=1;h=1;}}y+=1;});
+  if(!keys.length)throw new Error('没有按键');return keys;}
+function kleText(rows){return rows.map(r=>JSON.stringify(r)).join(',\n');}
+function parseKLEText(t){const s=t.trim();let d=JSON.parse('['+s+']');if(d.length===1&&Array.isArray(d[0])&&d[0].some(r=>Array.isArray(r)))d=d[0];return parseKLE(d);}
+// ---------- 状态 ----------
+const S={tab:'kb',roles:JSON.parse(JSON.stringify(DEF_ROLE)),editRole:'top',link:true,unit:1,up:'y',parts:[],sel:-1,
+  layout:kleText(PRESETS.wk60[1]),preset:'wk60',align:{x:0,y:20,z:0,tilt:0},caps:JSON.parse(JSON.stringify(BUILTIN_CAPS[0])),capsOn:true,scene:'studio',view:'iso',fileName:'',fileSize:0,sample:true,hx:{}};
+// ---------- 渲染器 ----------
+const stage=$('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=.92;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const pmrem=new THREE.PMREMGenerator(renderer);
+function studioEnv(temp){const es=new THREE.Scene();es.background=new THREE.Color('#ffffff').multiplyScalar(.3);const pg=new THREE.PlaneGeometry(1,1);
+  for(const [p,w,h,i] of [[[-3,5,3],6,5,1.8],[[5,2,0],3,5,1.1],[[-2,1,-5],5,3,.85]]){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:new THREE.Color(temp).multiplyScalar(i),side:THREE.DoubleSide,toneMapped:false}));m.position.set(...p);m.scale.set(w,h,1);m.lookAt(0,0,0);es.add(m);}
+  return pmrem.fromScene(es,.025,.1,30).texture;}
+const ENV={neutral:studioEnv('#ffffff'),warm:studioEnv('#ffe3c4'),room:pmrem.fromScene(new RoomEnvironment(),0.03).texture};
+scene.environment=ENV.neutral;
+const camera=new THREE.PerspectiveCamera(30,1,5,8000);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.target.set(0,22,0);controls.minDistance=120;controls.maxDistance=2400;
+const key=new THREE.DirectionalLight(0xffffff,2.5);key.position.set(470,470,240);key.castShadow=true;
+key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-320,right:320,top:240,bottom:-240,near:50,far:1600});key.shadow.bias=-0.0004;key.shadow.normalBias=0.4;
+scene.add(key);
+const rim=new THREE.DirectionalLight(0xffffff,0.8);rim.position.set(320,180,-380);scene.add(rim);
+// 累积软阴影
+const BX=900,BZ=640,bakeRes=512;
+const bakeCam=new THREE.OrthographicCamera(-BX/2,BX/2,BZ/2,-BZ/2,1,2000);bakeCam.position.set(0,800,0);bakeCam.up.set(0,0,-1);bakeCam.lookAt(0,0,0);const quadCam=new THREE.Camera();bakeCam.layers.set(2);
+const bakeLight=new THREE.DirectionalLight(0xffffff,1);bakeLight.castShadow=true;bakeLight.shadow.mapSize.set(1024,1024);Object.assign(bakeLight.shadow.camera,{left:-320,right:320,top:240,bottom:-240,near:50,far:2000});bakeLight.shadow.bias=-0.001;bakeLight.visible=false;bakeLight.layers.enable(2);scene.add(bakeLight);
+const catcher=new THREE.Mesh(new THREE.PlaneGeometry(BX,BZ),new THREE.ShadowMaterial({opacity:1}));catcher.rotation.x=-Math.PI/2;catcher.receiveShadow=true;catcher.layers.set(2);scene.add(catcher);
+const rtS=new THREE.WebGLRenderTarget(bakeRes,bakeRes),rtA=[new THREE.WebGLRenderTarget(bakeRes,bakeRes),new THREE.WebGLRenderTarget(bakeRes,bakeRes)];
+const accMat=new THREE.ShaderMaterial({uniforms:{prev:{value:null},cur:{value:null},w:{value:1}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'varying vec2 vUv;uniform sampler2D prev,cur;uniform float w;void main(){float a=texture2D(cur,vUv).a;a=mix(texture2D(prev,vUv).a,a,w);gl_FragColor=vec4(0.,0.,0.,a);}',depthTest:false,depthWrite:false});
+const accScene=new THREE.Scene();accScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),accMat));
+const groundMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{map:{value:rtA[0].texture},op:{value:.8},col:{value:new THREE.Color('#2a2520')}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 vUv;uniform sampler2D map;uniform float op;uniform vec3 col;void main(){vec2 e=min(vUv,1.-vUv);float f=smoothstep(0.,.12,min(e.x,e.y));gl_FragColor=vec4(col,texture2D(map,vUv).a*op*f);}'});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(BX,BZ),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=.05;scene.add(ground);
+let bakeN=0;const BAKE_MAX=96;function resetBake(){bakeN=0;}
+function halton(i,b){let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b);}return r;}
+const kb=new THREE.Group();scene.add(kb);
+function bakeStep(k){const rt=renderer.getRenderTarget(),cc=renderer.getClearColor(new THREE.Color()),ca=renderer.getClearAlpha();const bg=scene.background;scene.background=null;const hid=[];
+  kb.traverse(o=>{if(o.isMesh){o.layers.enable(2);const m=o.material;if(!hid.includes(m)){hid.push(m);m._cw=m.colorWrite;m._dw=m.depthWrite;m.colorWrite=false;m.depthWrite=false;}}});
+  for(let s=0;s<k&&bakeN<BAKE_MAX;s++){const u=halton(bakeN+1,2),v=halton(bakeN+1,3);const az=Math.PI*(.82+(u-.5)*.28),el=(40+v*22)*Math.PI/180;const R=900;
+    bakeLight.position.set(R*Math.cos(az)*Math.cos(el),R*Math.sin(el),R*Math.sin(az)*Math.cos(el));bakeLight.visible=true;
+    renderer.setClearColor(0,0);renderer.setRenderTarget(rtS);renderer.clear();renderer.render(scene,bakeCam);bakeLight.visible=false;
+    accMat.uniforms.prev.value=rtA[bakeN%2].texture;accMat.uniforms.cur.value=rtS.texture;accMat.uniforms.w.value=1/(bakeN+1);
+    renderer.setRenderTarget(rtA[(bakeN+1)%2]);renderer.render(accScene,quadCam);bakeN++;groundMat.uniforms.map.value=rtA[bakeN%2].texture;}
+  hid.forEach(m=>{m.colorWrite=m._cw;m.depthWrite=m._dw;});scene.background=bg;renderer.setRenderTarget(rt);renderer.setClearColor(cc,ca);}
+// ---------- 细节纹理 ----------
+function noiseTex(normal){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');const d=g.createImageData(256,256);
+  for(let i=0;i<d.data.length;i+=4){const v=Math.random();if(normal){d.data[i]=128+(Math.random()-.5)*90;d.data[i+1]=128+(Math.random()-.5)*90;d.data[i+2]=255;}else{const r=200+v*55;d.data[i]=d.data[i+1]=d.data[i+2]=r;}d.data[i+3]=255;}
+  g.putImageData(d,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(.18,.18);if(!normal)t.colorSpace=THREE.NoColorSpace;return t;}
+const blastN=noiseTex(true),blastR=noiseTex(false);
+// 没有 UV 的 CAD 网格：按法线主轴做三向平面 UV，让喷砂颗粒能贴上
+function boxUV(g){g.computeBoundingBox();const p=g.attributes.position;if(!g.attributes.normal)g.computeVertexNormals();const n=g.attributes.normal;const uv=new Float32Array(p.count*2);
+  for(let i=0;i<p.count;i++){const ax=Math.abs(n.getX(i)),ay=Math.abs(n.getY(i)),az=Math.abs(n.getZ(i));let u,v;if(ax>=ay&&ax>=az){u=p.getZ(i);v=p.getY(i);}else if(ay>=az){u=p.getX(i);v=p.getZ(i);}else{u=p.getX(i);v=p.getY(i);}uv[i*2]=u;uv[i*2+1]=v;}
+  g.setAttribute('uv',new THREE.BufferAttribute(uv,2));}
+// ---------- 模型 ----------
+const roleMats={top:new THREE.MeshPhysicalMaterial(),bot:new THREE.MeshPhysicalMaterial(),wt:new THREE.MeshPhysicalMaterial(),plate:new THREE.MeshPhysicalMaterial()};
+const model=new THREE.Group(),orient=new THREE.Group();model.add(orient);kb.add(model);
+const selBox=new THREE.BoxHelper(undefined,0x0095f6);selBox.visible=false;scene.add(selBox);
+function clearModel(){orient.clear();S.parts=[];S.sel=-1;selBox.visible=false;}
+function addPart(mesh,name,color){mesh.castShadow=mesh.receiveShadow=true;if(!mesh.geometry.attributes.uv)boxUV(mesh.geometry);
+  const own=new THREE.MeshPhysicalMaterial({color:color||'#9a9a9a',roughness:.5,metalness:0,side:THREE.DoubleSide});
+  S.parts.push({mesh,name:name||('零件 '+(S.parts.length+1)),role:guessRole(name),own});}
+function guessRole(n){n=(n||'').toLowerCase();if(/plate|定位板/.test(n))return'plate';if(/weight|配重|铜块/.test(n))return'wt';if(/top|upper|上壳/.test(n))return'top';if(/bottom|lower|下壳|case|外壳/.test(n))return'bot';if(/pcb|switch|轴|stab|卫星/.test(n))return'other';return'bot';}
+function normalize(){orient.rotation.set(S.up==='z'?-Math.PI/2:0,0,0);orient.scale.setScalar(S.unit);orient.position.set(0,0,0);model.updateMatrixWorld(true);
+  const b=new THREE.Box3().setFromObject(orient);const c=b.getCenter(new THREE.Vector3());orient.position.set(-c.x,-b.min.y,-c.z);model.updateMatrixWorld(true);frame();resetBake();}
+function guessUnit(){orient.rotation.set(0,0,0);orient.scale.setScalar(1);orient.position.set(0,0,0);model.updateMatrixWorld(true);const s=new THREE.Box3().setFromObject(orient).getSize(new THREE.Vector3());const m=Math.max(s.x,s.y,s.z);
+  S.unit=m<1.5?1000:m<45?10:1;$('unit').value=String(S.unit);}
+function frame(){const b=new THREE.Box3().setFromObject(kb);const s=b.getSize(new THREE.Vector3());S.scale=Math.max(.5,Math.max(s.x,s.z)/305);setView(S.view);}
+// 示例：BOT60 近似外形（7.8° 倾角，前高 19 mm）
+function sampleModel(){const W=305,D=116,R=7,T=8,HF=11,A=7.8*Math.PI/180,INS=9;
+  const rr=(w,d,r)=>{const s=new THREE.Shape(),x=-w/2,y=-d/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+d-r);s.quadraticCurveTo(x+w,y+d,x+w-r,y+d);s.lineTo(x+r,y+d);s.quadraticCurveTo(x,y+d,x,y+d-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s;};
+  const ring=rr(W,D,R).getPoints(10);ring.pop();const n=ring.length;const top=ring.map(p=>{const s=D/2-p.y;return new THREE.Vector3(p.x,HF+s*Math.sin(A),D/2-s*Math.cos(A));});const bot=ring.map(p=>new THREE.Vector3(p.x,0,p.y));
+  const pos=[];const push=v=>pos.push(v.x,v.y,v.z);
+  for(let i=0;i<n;i++){const j=(i+1)%n;push(bot[i]);push(top[j]);push(bot[j]);push(bot[i]);push(top[i]);push(top[j]);}
+  for(const [a,b,c] of THREE.ShapeUtils.triangulateShape(ring,[])){push(top[a]);push(top[b]);push(top[c]);push(bot[a]);push(bot[c]);push(bot[b]);}
+  const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));wg.computeVertexNormals();
+  const sh=rr(W,D,R);sh.holes.push(rr(W-INS*2,D-INS*2-2,2.5));
+  const tg=new THREE.ExtrudeGeometry(sh,{depth:T-1.6,bevelEnabled:true,bevelThickness:.8,bevelSize:.8,bevelSegments:4,curveSegments:16});tg.rotateX(-Math.PI/2);tg.translate(0,.8,0);
+  const pg=new THREE.BoxGeometry(W-INS*2-1,1.5,D-INS*2-3);pg.translate(0,2.5,0);
+  const tilt=new THREE.Matrix4().makeTranslation(0,HF,D/2).multiply(new THREE.Matrix4().makeRotationX(A)).multiply(new THREE.Matrix4().makeTranslation(0,0,-D/2));
+  tg.applyMatrix4(tilt);pg.applyMatrix4(tilt);
+  const wtg=new THREE.ExtrudeGeometry(rr(190,62,6),{depth:1.2,bevelEnabled:true,bevelThickness:.4,bevelSize:.4,bevelSegments:3,curveSegments:12});wtg.rotateX(Math.PI/2);wtg.translate(0,0,-6);
+  return [[wg,'下壳 bottom'],[tg,'上壳 top'],[pg,'定位板 plate'],[wtg,'配重 weight']];}
+function loadSample(){clearModel();for(const [g,n] of sampleModel()){const m=new THREE.Mesh(g);orient.add(m);addPart(m,n);}S.unit=1;S.up='y';$('unit').value='1';$('up').value='y';S.fileName='示例：BOT60 近似外形';S.fileSize=0;S.sample=true;
+  normalize();assignMats();autoAlign();renderUI();}
+// 载入用户图纸
+let occtP=null;
+function occt(){if(!occtP)occtP=(window.occtimportjs?Promise.resolve():opts.loadScript(opts.occtScriptUrl)).then(()=>window.occtimportjs({locateFile:()=>opts.occtWasmUrl}));return occtP;}
+function busy(t){$('busy').textContent=t||'';$('busy').classList.toggle('on',!!t);}
+async function loadFile(f){const ext=(f.name.split('.').pop()||'').toLowerCase();busy('正在读取 '+f.name+' …');$('ioErr').textContent='';
+  try{const buf=await f.arrayBuffer();clearModel();
+    if(ext==='step'||ext==='stp'||ext==='igs'||ext==='iges'){busy('正在转换 STEP（大文件可能要几十秒）…');await new Promise(r=>setTimeout(r,30));const oc=await occt();
+      const res=(ext==='igs'||ext==='iges')?oc.ReadIgesFile(new Uint8Array(buf),null):oc.ReadStepFile(new Uint8Array(buf),{linearUnit:'millimeter',linearDeflectionType:'bounding_box_ratio',linearDeflection:.0006,angularDeflection:.25});
+      if(!res||!res.success||!res.meshes.length)throw new Error('STEP 转换失败');
+      res.meshes.forEach((m,i)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(m.attributes.position.array,3));if(m.attributes.normal)g.setAttribute('normal',new THREE.Float32BufferAttribute(m.attributes.normal.array,3));if(m.index)g.setIndex(m.index.array);if(!m.attributes.normal)g.computeVertexNormals();
+        const mesh=new THREE.Mesh(g);orient.add(mesh);addPart(mesh,m.name||('零件 '+(i+1)),m.color?new THREE.Color(m.color[0],m.color[1],m.color[2]):null);});
+      S.up='z';S.unit=1;}
+    else if(ext==='glb'||ext==='gltf'){const gl=await new Promise((ok,no)=>new GLTFLoader().parse(buf,'',ok,no));gl.scene.updateMatrixWorld(true);
+      gl.scene.traverse(o=>{if(o.isMesh){const g=o.geometry.clone().applyMatrix4(o.matrixWorld);const mesh=new THREE.Mesh(g);orient.add(mesh);addPart(mesh,o.name||o.parent?.name,o.material?.color);}});S.up='y';guessUnit();}
+    else if(ext==='stl'){const g=new STLLoader().parse(buf);g.computeVertexNormals();const mesh=new THREE.Mesh(g);orient.add(mesh);addPart(mesh,f.name.replace(/\.[^.]+$/,''));S.up='z';guessUnit();}
+    else throw new Error('不支持的格式：'+ext);
+    if(!S.parts.length)throw new Error('文件里没有可显示的网格');
+    $('up').value=S.up;$('unit').value=String(S.unit);S.fileName=f.name;S.fileSize=f.size;S.sample=false;normalize();assignMats();autoAlign();renderUI();busy('');
+  }catch(e){console.error(e);busy('');$('ioErr').textContent='';alertBox('载入失败：'+(e.message||e));}}
+function alertBox(t){$('fileInfo').textContent=t;$('fileInfo').style.color='var(--red)';setTimeout(()=>{$('fileInfo').style.color='';},6000);}
+// ---------- 外观 ----------
+function setMat(m,cfg){const f=FINS[cfg.fin],pal=palette(cfg.fin,cfg.mat);let hex;const code=cfg.code&&resolveCode(cfg.code);
+  if(code&&!f.raw){hex=code.hex;}else{const hit=pal.find(p=>p[0]===cfg.col)||pal[0];cfg.col=hit[0];hex=hit[1];}
+  m.setValues({metalness:0,roughness:.5,clearcoat:0,clearcoatRoughness:0,iridescence:0,transmission:0,thickness:0,normalMap:null,roughnessMap:null,side:THREE.DoubleSide});m.setValues(f.p);
+  m.color.set(hex);if(cfg.col==='PVD 彩虹'&&!code){m.iridescence=1;m.iridescenceIOR=1.9;m.iridescenceThicknessRange=[150,900];}
+  if(f.blast){m.normalMap=blastN;m.normalScale=new THREE.Vector2(.12*f.blast,.12*f.blast);m.roughnessMap=blastR;}
+  m.needsUpdate=true;return hex;}
+function assignMats(){const r=S.roles;if(S.link)Object.assign(r.bot,{mat:r.top.mat,fin:r.top.fin,col:r.top.col,code:r.top.code});
+  S.hx={};for(const k of Object.keys(roleMats))S.hx[k]=setMat(roleMats[k],r[k]);
+  for(const p of S.parts){p.mesh.visible=p.role!=='hide';p.mesh.material=roleMats[p.role]||p.own;}resetBake();}
+// ---------- 键帽 ----------
+const U=19.05;const caps=new THREE.Group();kb.add(caps);
+const capMat=new THREE.MeshPhysicalMaterial({roughness:.36,metalness:0,specularIntensity:.55,sheen:.15,sheenRoughness:.6});
+{const gN=noiseTex(true);gN.repeat.set(40,40);capMat.normalMap=gN;capMat.normalScale=new THREE.Vector2(.015,.015);}
+const CELL=128,atlas=document.createElement('canvas');atlas.width=2048;atlas.height=CELL;
+const atlasTex=new THREE.CanvasTexture(atlas);atlasTex.flipY=false;atlasTex.colorSpace=THREE.SRGBColorSpace;atlasTex.anisotropy=8;capMat.map=atlasTex;
+let CAPGEO=null;const WIDTHS=[1,1.25,1.5,1.75,2,2.25,2.75,6.25,7];
+function capGeo(w,row){const near=WIDTHS.reduce((a,b)=>Math.abs(b-w)<Math.abs(a-w)?b:a);const e=CAPGEO[`${near}u_r${row}`];
+  const q=new Int16Array(CAPGEO._buf,e.p,e.nv*3),ix=new Uint16Array(CAPGEO._buf,e.i,e.nt*3);
+  const wb=w*U-.89,wn=near*U-.89;const pos=new Float32Array(e.nv*3);
+  for(let i=0;i<e.nv;i++){let x=q[i*3]/100;const y=q[i*3+1]/100,z=q[i*3+2]/100;
+    if(near!==w){const half=wn/2,core=half-4.5;x=Math.abs(x)<=core?x*(wb/2-4.5)/core:Math.sign(x)*(Math.abs(x)-core+(wb/2-4.5));} // 只拉伸中段，保住两端倒角
+    pos[i*3]=x;pos[i*3+1]=z;pos[i*3+2]=-y;}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setIndex(new THREE.BufferAttribute(new Uint16Array(ix),1));g.computeVertexNormals();return g;}
+function capUV(g,k){const p=g.attributes.position,uv=new Float32Array(p.count*2),wb=k.w*U-.89;
+  for(let i=0;i<p.count;i++){uv[i*2]=(k.cell[0]+(p.getX(i)/wb+.5)*k.cell[2])/atlas.width;uv[i*2+1]=(k.cell[1]+(p.getZ(i)/18.16+.5)*CELL)/atlas.height;}
+  g.setAttribute('uv',new THREE.BufferAttribute(uv,2));}
+let KEYS=[];
+function buildCaps(){if(!CAPGEO)return;let keys;try{keys=parseKLEText(S.layout);$('kleErr').textContent='';}catch(e){$('kleErr').textContent='配列解析失败：'+e.message;return;}
+  caps.children.forEach(m=>m.geometry.dispose());caps.clear();
+  const minX=Math.min(...keys.map(k=>k.x)),maxX=Math.max(...keys.map(k=>k.x+k.w)),minY=Math.min(...keys.map(k=>k.y)),maxY=Math.max(...keys.map(k=>k.y+k.h));
+  const rowsY=[...new Set(keys.map(k=>Math.round(k.y)))].sort((a,b)=>a-b);const N=rowsY.length;
+  const prof=N>=6?[1,1,2,3,4,4]:N===5?[1,2,3,4,4]:N===4?[2,3,4,4]:[3,3,3,3];
+  // 图集排布
+  let cx=0,cy=0;for(const k of keys){const w=k.w*CELL;if(cx+w>atlas.width){cx=0;cy+=CELL;}k.cell=[cx,cy,w];cx+=w;}
+  atlas.height=cy+CELL;
+  for(const k of keys){const ri=rowsY.indexOf(Math.round(k.y));k.row=prof[Math.min(ri,prof.length-1)]||4;k.last=ri===N-1;
+    const g=capGeo(k.w,k.row);capUV(g,k);const m=new THREE.Mesh(g,capMat);m.castShadow=m.receiveShadow=true;
+    m.position.set((k.x+k.w/2-(minX+maxX)/2)*U,0,(k.y+k.h/2-(minY+maxY)/2)*U);caps.add(m);}
+  KEYS=keys;S.layoutSize=[(maxX-minX)*U,(maxY-minY)*U];drawAtlas();placeCaps();}
+function placeCaps(){const a=S.align;caps.position.set(a.x,a.y,a.z);caps.rotation.set(a.tilt*Math.PI/180,0,0);caps.visible=S.capsOn;resetBake();}
+// 自动对位：用定位板顶点拟合平面 y = a·z + b
+function autoAlign(){const plates=S.parts.filter(p=>p.role==='plate'&&p.mesh.visible);const v=new THREE.Vector3();model.updateMatrixWorld(true);
+  if(plates.length){let n=0,sz=0,sy=0,szz=0,szy=0;const box=new THREE.Box3();const pts=[];
+    for(const p of plates){const g=p.mesh.geometry.attributes.position;box.expandByObject(p.mesh);const step=Math.max(1,Math.floor(g.count/20000));for(let i=0;i<g.count;i+=step){v.fromBufferAttribute(g,i).applyMatrix4(p.mesh.matrixWorld);pts.push(v.y,v.z);n++;sz+=v.z;sy+=v.y;szz+=v.z*v.z;szy+=v.z*v.y;}}
+    const a=(n*szy-sz*sy)/(n*szz-sz*sz||1),b=(sy-a*sz)/n;let top=-1e9;for(let i=0;i<pts.length;i+=2)top=Math.max(top,pts[i]-(a*pts[i+1]+b));
+    const c=box.getCenter(new THREE.Vector3());S.align={x:+c.x.toFixed(1),z:+c.z.toFixed(1),y:+(a*c.z+b+top+6).toFixed(1),tilt:+(-Math.atan(a)*180/Math.PI).toFixed(1)};$('alignNote').textContent='已按定位板对齐（板面上方 6 mm，可再微调）。';}
+  else{const b=new THREE.Box3();S.parts.forEach(p=>{if(p.mesh.visible)b.expandByObject(p.mesh);});const c=b.getCenter(new THREE.Vector3());S.align={x:+c.x.toFixed(1),z:+c.z.toFixed(1),y:+(b.max.y-4).toFixed(1),tilt:0};$('alignNote').textContent='没有「定位板」角色，先按整机顶部放置。指定定位板后再点自动对位会更准。';}
+  placeCaps();syncAlign();}
+function syncAlign(){for(const [id,k,d] of [['ax','x',1],['az','z',1],['ay','y',1],['at','tilt',1]]){$(id).value=S.align[k];$('o'+id).textContent=S.align[k].toFixed(1)+(k==='tilt'?'°':' mm');}}
+// 字符
+const GMK_MOD={'backspace':'⟵','tab':'⇤\n⇥','caps lock':'⇩','enter':'↵','shift':'⇧','ctrl':'Control','control':'Control','win':'Super','super':'Super','alt':'Alt','fn':'Fn','esc':'Esc','menu':'Menu','home':'Home','end':'End','pgup':'PgUp','pgdn':'PgDn','del':'Del','delete':'Del','ins':'Ins'};
+const tokens=s=>String(s||'').split(/[,，]/).map(t=>t.trim()).filter(Boolean);
+function kindOf(k,acc,alpha){const lines=k.lab.split('\n').map(t=>t.trim()).filter(Boolean),low=lines.map(t=>t.toLowerCase());
+  const hit=list=>list.some(t=>low.includes(t.toLowerCase()));
+  if(hit(acc))return'acc';if(hit(alpha))return'base';if(k.w>=4)return'base';if(k.last)return'mod';if(k.w>1)return'mod';
+  if(lines.length===1&&(lines[0].length>1||/[←↑→↓]/.test(lines[0])))return'mod';return'base';}
+function capColors(){const c={};let bad=[];for(const [k,n] of CODE_KEYS){const r=resolveCode(S.caps.colors[k]);if(r)c[k]=r.hex;else{c[k]='#cccccc';bad.push(n);}}return{c,bad};}
+function drawAtlas(){const g=atlas.getContext('2d');const {c}=capColors();const acc=tokens(S.caps.accent),alpha=tokens(S.caps.alpha);const F='"Helvetica Neue",Helvetica,Arial,sans-serif';
+  g.fillStyle=c.baseBg;g.fillRect(0,0,atlas.width,atlas.height);
+  for(const k of KEYS){const [x,y,w]=k.cell;const kind=kindOf(k,acc,alpha);k.kind=kind;g.fillStyle=c[kind+'Bg'];g.fillRect(x,y,w,CELL);if(!k.lab.trim())continue;
+    g.fillStyle=c[kind+'Leg'];const wb=k.w*U-.89,mmx=w/wb,mmy=CELL/18.16,tx=wb-6.31;const raw=k.lab.split('\n').map(t=>t.trim()).filter(Boolean);
+    const word=GMK_MOD[raw.join(' ').toLowerCase()];const lab=word||raw.join('\n');const lines=lab.split('\n');
+    if(S.caps.legend==='center'){g.textAlign='center';g.textBaseline='middle';const cxp=x+w/2,cyp=y+(.042*18.16+7.3)*mmy;
+      if(lines.length===1){g.font=`600 ${(lines[0].length===1?3.6:2.3)*mmy*1.38}px ${F}`;g.fillText(lines[0],cxp,cyp);}else{g.font=`600 ${2.5*mmy*1.38}px ${F}`;g.fillText(lines[0],cxp,cyp-2.4*mmy);g.fillText(lines[1],cxp,cyp+2.4*mmy);}continue;}
+    const x0=x+((wb-tx)/2+1.7)*mmx,y0=y+(.042*18.16+1.5)*mmy;g.textAlign='left';g.textBaseline='top';
+    if(word&&/^[A-Za-z]/.test(word)){g.font=`500 ${2.0*mmy*1.35}px ${F}`;g.fillText(word,x0,y0+7.2*mmy);}
+    else if(word){g.font=`400 ${(lines.length>1?4.2:5.6)*mmy}px ${F}`;lines.forEach((t,i)=>g.fillText(t,x0,y0-.6*mmy+i*3.6*mmy));}
+    else if(lines.length===1){g.font=`600 ${(lines[0].length>2?2.2:3.3)*mmy*1.38}px ${F}`;g.fillText(lines[0],x0,y0);}
+    else{g.font=`600 ${2.5*mmy*1.38}px ${F}`;g.fillText(lines[0],x0,y0);g.fillText(lines[1],x0,y0+4.4*mmy);}}
+  atlasTex.needsUpdate=true;}
+// ---------- 界面 ----------
+function chips(el,list,on,fn,dis){el.innerHTML=list.map(([k,n])=>`<button type="button" class="chip${k===on?' on':''}" data-k="${esc(k)}"${dis&&dis(k)?' disabled':''}>${esc(n)}</button>`).join('');el.onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled)fn(b.dataset.k);};}
+function renderUI(){
+  root.querySelectorAll('#mlkr-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===S.tab));root.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='mlkr-pane-'+S.tab));
+  $('fileInfo').textContent=S.sample?'示例：BOT60 近似外形':`${S.fileName} · ${(S.fileSize/1048576).toFixed(1)} MB · ${S.parts.length} 个零件`;
+  $('title').textContent=(S.sample?'BOT60 近似外形':S.fileName)+' · '+S.caps.name;
+  // 零件
+  $('plist').innerHTML=S.parts.map((p,i)=>`<div class="prow${i===S.sel?' on':''}" data-i="${i}"><span class="dot" style="background:${p.role==='hide'?'transparent':'#'+(roleMats[p.role]||p.own).color.getHexString()}"></span><span class="nm" title="${esc(p.name)}">${esc(p.name)}</span><select data-i="${i}" aria-label="角色">${ROLES.map(([k,n])=>`<option value="${k}"${k===p.role?' selected':''}>${n}</option>`).join('')}</select></div>`).join('')||'<div class="prow"><span class="sub">还没有零件</span></div>';
+  // 外观
+  const used=new Set(S.parts.map(p=>p.role));const er=S.editRole;
+  chips($('roles'),ROLES.filter(([k])=>roleMats[k]).map(([k,n])=>[k,n+(used.has(k)?'':'（未用）')]),er,k=>{S.editRole=k;renderUI();});
+  const c=S.roles[S.link&&er==='bot'?'top':er];
+  chips($('mats'),Object.entries(MATS).map(([k,v])=>[k,v.n]),c.mat,k=>{c.mat=k;if(!FINS[c.fin].m.includes(k))c.fin=Object.keys(FINS).find(f=>FINS[f].m.includes(k));assignMats();renderUI();});
+  chips($('fins'),Object.entries(FINS).map(([k,v])=>[k,v.n]),c.fin,k=>{c.fin=k;c.col='';assignMats();renderUI();},k=>!FINS[k].m.includes(c.mat));
+  const pal=palette(c.fin,c.mat);$('cols').innerHTML=pal.map(([n,h])=>`<button type="button" aria-label="${esc(n)}" title="${esc(n)}" class="${n===c.col&&!c.code?'on':''}" data-k="${esc(n)}" style="background:${h}"></button>`).join('');
+  $('cols').onclick=e=>{const b=e.target.closest('button');if(b){c.col=b.dataset.k;c.code='';assignMats();renderUI();}};
+  $('roleCode').value=c.code||'';const rc=c.code&&resolveCode(c.code);$('roleCodeInfo').textContent=FINS[c.fin].raw?'原色工艺显示材料本色，不用色号。':c.code?(rc?rc.name:'认不出这个色号'):(c.col||'');$('roleCodeInfo').className=c.code&&!rc?'kerr':'';
+  $('roleDot').style.background=S.hx[S.link&&er==='bot'?'top':er]||'#ccc';$('roleNote').textContent=MATS[c.mat].n+' · '+FINS[c.fin].n;
+  chips($('presets'),Object.entries(PRESETS).map(([k,v])=>[k,v[0]]).concat([['kle','自定义 KLE']]),S.preset,k=>{if(k==='kle'){root.querySelector('details').open=true;return;}S.preset=k;S.layout=kleText(PRESETS[k][1]);$('kle').value=S.layout;buildCaps();renderUI();});
+  // 键帽
+  const all=capLib();$('capSel').innerHTML=all.map((p,i)=>`<option value="${i}"${p.name===S.caps.name?' selected':''}>${esc(p.name)}</option>`).join('');
+  if(document.activeElement!==$('capName'))$('capName').value=S.caps.name;
+  $('codes').innerHTML=CODE_KEYS.map(([k,n])=>{const r=resolveCode(S.caps.colors[k]);return`<div class="code"><label for="c-${k}">${n}</label><div><span class="dot" style="background:${r?r.hex:'repeating-linear-gradient(45deg,#eee 0 4px,#fff 4px 8px)'}"></span><input type="text" id="c-${k}" data-k="${k}" value="${esc(S.caps.colors[k]||'')}"></div><small class="${r?'':'bad'}">${r?esc(r.name):'认不出这个色号'}</small></div>`;}).join('');
+  $('codeNote').textContent='RAL 色值按 RAL Classic 的常用 sRGB 近似，屏幕有偏差，以实物色卡为准。GMK 代码目前只收录 CP，其他请填 RAL 或十六进制。';
+  if(document.activeElement!==$('accKeys'))$('accKeys').value=S.caps.accent||'';if(document.activeElement!==$('alphaKeys'))$('alphaKeys').value=S.caps.alpha||'';
+  chips($('legStyle'),[['gmk','GMK 式（左上）'],['center','居中']],S.caps.legend,k=>{S.caps.legend=k;drawAtlas();renderUI();});
+  chips($('scenes'),[['studio','白棚'],['dark','暗调'],['warm','暖光桌面']],S.scene,k=>{S.scene=k;setScene();renderUI();});
+  chips($('views'),[['iso','等轴'],['front','正面'],['top','顶面'],['side','侧面'],['back','背面']],S.view,setView);
+  $('views').querySelectorAll('button').forEach(b=>b.className='pill'+(b.dataset.k===S.view?' on':''));
+  $('kbList').innerHTML='<option value="">已保存的键盘档案…</option>'+store('mlkr.kb').map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('');
+  const t=S.roles.top;$('sum').textContent=`${S.sample?'示例外形':S.fileName}：上壳 ${MATS[t.mat].n} · ${FINS[t.fin].n} · ${t.code||t.col}；键帽 ${S.caps.name}`;
+}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){S.tab=b.dataset.k;renderUI();}};
+$('plist').addEventListener('change',e=>{const s=e.target.closest('select');if(!s)return;const p=S.parts[+s.dataset.i];p.role=s.value;if(roleMats[p.role])S.editRole=p.role;assignMats();if(p.role==='plate')autoAlign();renderUI();});
+$('plist').addEventListener('click',e=>{if(e.target.tagName==='SELECT')return;const r=e.target.closest('.prow');if(r&&r.dataset.i!=null)selectPart(+r.dataset.i);});
+function selectPart(i){S.sel=i;const p=S.parts[i];if(p){selBox.setFromObject(p.mesh);selBox.visible=true;if(roleMats[p.role])S.editRole=p.role;}else selBox.visible=false;renderUI();const row=$('plist').querySelector(`.prow[data-i="${i}"]`);row&&row.scrollIntoView({block:'nearest'});}
+$('roleCode').addEventListener('change',e=>{const er=S.editRole;const c=S.roles[S.link&&er==='bot'?'top':er];c.code=e.target.value.trim();assignMats();renderUI();});
+$('link').onchange=e=>{S.link=e.target.checked;assignMats();renderUI();};
+$('unit').onchange=e=>{S.unit=+e.target.value;normalize();autoAlign();};
+$('up').onchange=e=>{S.up=e.target.value;normalize();autoAlign();};
+$('file').onchange=e=>{const f=e.target.files[0];if(f)loadFile(f);e.target.value='';};
+$('sample').onclick=loadSample;
+$('kleApply').onclick=()=>{S.layout=$('kle').value;S.preset='kle';buildCaps();autoAlign();renderUI();};
+$('auto').onclick=autoAlign;
+for(const [id,k] of [['ax','x'],['az','z'],['ay','y'],['at','tilt']])$(id).addEventListener('input',e=>{S.align[k]=+e.target.value;placeCaps();syncAlign();});
+$('showCaps').onchange=e=>{S.capsOn=e.target.checked;placeCaps();};
+$('codes').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;S.caps.colors[k]=e.target.value.trim();drawAtlas();renderUI();});
+$('accKeys').addEventListener('change',e=>{S.caps.accent=e.target.value;drawAtlas();renderUI();});
+$('alphaKeys').addEventListener('change',e=>{S.caps.alpha=e.target.value;drawAtlas();renderUI();});
+$('capName').addEventListener('change',e=>{S.caps.name=e.target.value.trim()||'未命名套装';renderUI();});
+$('capSel').onchange=e=>{S.caps=JSON.parse(JSON.stringify(capLib()[+e.target.value]));drawAtlas();renderUI();};
+// 画布点选零件
+{let down=null;renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
+ renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>4)return;const r=renderer.domElement.getBoundingClientRect();
+  const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
+  const hits=ray.intersectObjects(S.parts.filter(p=>p.mesh.visible).map(p=>p.mesh),false);if(hits.length){S.tab='kb';selectPart(S.parts.findIndex(p=>p.mesh===hits[0].object));}});}
+// 拖放
+stage.addEventListener('dragover',e=>{e.preventDefault();stage.classList.add('over');});
+stage.addEventListener('dragleave',e=>{if(e.target===stage||!stage.contains(e.relatedTarget))stage.classList.remove('over');});
+stage.addEventListener('drop',e=>{e.preventDefault();stage.classList.remove('over');const f=e.dataTransfer.files[0];if(!f)return;if(/\.json$/i.test(f.name))importJSON(f);else loadFile(f);});
+// ---------- 下载 ----------
+let PENDING=null;const DL=true,DB=null,LISTS={};const colPath=()=>'';const docId=n=>n;
+$('dl').onclick=()=>{if(!PENDING)return;const u=URL.createObjectURL(PENDING.data instanceof Blob?PENDING.data:new Blob([PENDING.data]));const a=document.createElement('a');a.href=u;a.download=PENDING.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);};
+function offer(filename,data){PENDING={filename,data};$('dl').hidden=false;}
+// ---------- 档案 ----------
+function store(k){if(DB&&LISTS[k])return LISTS[k];try{return JSON.parse(localStorage.getItem(k)||'[]');}catch(e){return[];}}
+function storePut(k,obj){obj=Object.assign({},obj,{_t:Date.now()});if(DB){LISTS[k]=[obj,...(LISTS[k]||[]).filter(p=>p.name!==obj.name)];DB.collection(colPath(k)).doc(docId(obj.name)).set({json:JSON.stringify(obj),name:obj.name}).catch(e=>{$('ioErr').textContent='云端保存失败：'+(e.message||e);});return true;}try{const a=store(k).filter(p=>p.name!==obj.name);a.unshift(obj);localStorage.setItem(k,JSON.stringify(a.slice(0,30)));return true;}catch(e){return false;}}
+function capLib(){const saved=store('mlkr.caps');const names=new Set(saved.map(p=>p.name));const list=[...saved,...BUILTIN_CAPS.filter(p=>!names.has(p.name))];if(!list.some(p=>p.name===S.caps.name))list.unshift(S.caps);return list;}
+function kbProfile(){return{type:'moaclab-keyboard',version:1,name:(S.sample?'BOT60 近似外形':S.fileName.replace(/\.[^.]+$/,'')),file:S.sample?null:{name:S.fileName,size:S.fileSize},unit:S.unit,up:S.up,
+  parts:S.parts.map(p=>({name:p.name,role:p.role})),roles:S.roles,link:S.link,layout:S.layout,preset:S.preset,align:S.align,keycaps:S.caps.name};}
+function applyKb(p){if(p.type!=='moaclab-keyboard')throw new Error('不是键盘档案');
+  if(p.unit&&p.unit!==S.unit||p.up&&p.up!==S.up){S.unit=p.unit||S.unit;S.up=p.up||S.up;$('unit').value=String(S.unit);$('up').value=S.up;normalize();}
+  if(Array.isArray(p.parts))S.parts.forEach((q,i)=>{const m=p.parts.find(x=>x.name===q.name)||p.parts[i];if(m&&ROLE_N[m.role])q.role=m.role;});
+  S.roles=Object.assign(JSON.parse(JSON.stringify(DEF_ROLE)),p.roles||{});S.link=p.link!==false;$('link').checked=S.link;
+  if(p.layout){S.layout=p.layout;S.preset=p.preset||'kle';$('kle').value=S.layout;}assignMats();buildCaps();if(p.align){S.align=p.align;placeCaps();syncAlign();}
+  const warn=p.file&&p.file.name!==S.fileName?`档案记录的图纸是 ${p.file.name}，当前是 ${S.sample?'示例':S.fileName}，零件按名称匹配。`:'';$('ioErr').textContent=warn;renderUI();}
+function applyCaps(p){if(p.type!=='moaclab-keycaps')throw new Error('不是键帽套装档案');S.caps=Object.assign({legend:'gmk',accent:'',alpha:''},JSON.parse(JSON.stringify(p)));S.caps.colors=Object.assign({},S.caps.colors);drawAtlas();renderUI();}
+function showJSON(obj,file){const t=JSON.stringify(obj,null,2);$('shotImg').hidden=true;$('jsonOut').hidden=false;$('jsonOut').value=t;offer(file,t);
+  $('shotInfo').textContent=DL?'点「下载」保存为 .json，或全选复制上面的内容。':'全选复制上面的内容，另存为 .json 文件。';$('modal').classList.add('open');}
+async function importJSON(f){try{const p=JSON.parse(await f.text());if(p.type==='moaclab-keyboard')applyKb(p);else applyCaps(p);$('ioErr').textContent=$('ioErr').textContent||('已导入 '+p.name);}catch(e){$('ioErr').textContent='导入失败：'+e.message;}}
+$('kbSave').onclick=()=>{const p=kbProfile();$('ioErr').textContent=storePut('mlkr.kb',p)?'已保存键盘档案：'+p.name+'（存在这台浏览器里）':'这个页面不允许本地保存，请用导出 JSON。';renderUI();};
+$('kbExport').onclick=()=>{const p=kbProfile();showJSON(p,p.name+'.keyboard.json');};
+$('kbImport').onchange=e=>{const f=e.target.files[0];if(f)importJSON(f);e.target.value='';};
+$('kbList').onchange=e=>{const p=store('mlkr.kb')[+e.target.value];if(p)try{applyKb(p);}catch(err){$('ioErr').textContent=err.message;}};
+$('capSave').onclick=()=>{$('ioErr').textContent=storePut('mlkr.caps',S.caps)?'已保存键帽套装：'+S.caps.name:'这个页面不允许本地保存，请用导出 JSON。';renderUI();};
+$('capExport').onclick=()=>showJSON(S.caps,S.caps.name+'.keycaps.json');
+$('capImport').onchange=e=>{const f=e.target.files[0];if(f)importJSON(f);e.target.value='';};
+// ---------- 场景与视角 ----------
+function setScene(){const s=S.scene;
+  if(s==='studio'){scene.background=new THREE.Color('#e8e6e1');scene.environment=ENV.neutral;key.intensity=2.5;key.color.set('#ffffff');scene.environmentIntensity=1;groundMat.uniforms.op.value=.78;renderer.toneMappingExposure=.92;}
+  if(s==='dark'){scene.background=new THREE.Color('#151517');scene.environment=ENV.neutral;key.intensity=3.2;key.color.set('#ffffff');scene.environmentIntensity=.5;groundMat.uniforms.op.value=.9;renderer.toneMappingExposure=1;}
+  if(s==='warm'){scene.background=new THREE.Color('#e7dccd');scene.environment=ENV.warm;key.intensity=2.6;key.color.set('#ffe2bf');scene.environmentIntensity=.9;groundMat.uniforms.op.value=.8;renderer.toneMappingExposure=.95;}
+  stage.style.background='#'+scene.background.getHexString();stage.classList.toggle('dark',s==='dark');}
+const VIEWS={iso:[340,300,430],front:[0,90,560],top:[0,640,40],side:[600,120,0],back:[-260,200,-470]};
+function setView(k){S.view=k;const s=S.scale||1;camera.position.set(...VIEWS[k].map(v=>v*s));controls.target.set(0,18*s,0);controls.update();
+  root.querySelectorAll('#mlkr-views button').forEach(b=>b.className='pill'+(b.dataset.k===S.view?' on':''));}
+function resize(){const r=stage.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();}
+const ro=new ResizeObserver(resize);ro.observe(stage);
+let raf=0,alive=true;function loop(){if(!alive)return;controls.update();if(bakeN<BAKE_MAX)bakeStep(6);ground.visible=camera.position.y>1;if(selBox.visible&&S.sel>=0)selBox.update();renderer.render(scene,camera);raf=requestAnimationFrame(loop);}
+// ---------- 出图 ----------
+function snap(w,h){if(bakeN<BAKE_MAX)bakeStep(BAKE_MAX);const sv=selBox.visible;selBox.visible=false;const pr=renderer.getPixelRatio(),r=stage.getBoundingClientRect();const a=camera.aspect;renderer.setPixelRatio(1);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera);const url=renderer.domElement.toDataURL('image/png');renderer.setPixelRatio(pr);renderer.setSize(r.width,r.height,false);camera.aspect=a;camera.updateProjectionMatrix();selBox.visible=sv;return url;}
+$('shot').onclick=()=>{const url=snap(2400,1600);$('jsonOut').hidden=true;$('shotImg').hidden=false;$('shotImg').src=url;{const bin=atob(url.split(',')[1]),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);offer(($('title').textContent.replace(/[\\/:*?"<>|\s]+/g,'_'))+'.png',new Blob([u8]));}$('shotInfo').textContent=DL?'2400 × 1600 PNG · 点「下载」保存，或右键另存图片。':'2400 × 1600 PNG · 右键（手机长按）另存图片。';$('modal').classList.add('open');$('shotClose').focus();};
+$('shotClose').onclick=()=>$('modal').classList.remove('open');
+$('modal').onclick=e=>{if(e.target.id==='modal')$('modal').classList.remove('open');};
+const onKey=e=>{if(e.key==='Escape')$('modal').classList.remove('open');};document.addEventListener('keydown',onKey);
+// ---------- 启动 ----------
+setScene();resize();$('kle').value=S.layout;renderUI();loop();
+{const cg=JSON.parse(JSON.stringify(CAPS_DATA));const bs=atob(cg._bin),u8=new Uint8Array(bs.length);for(let i=0;i<bs.length;i++)u8[i]=bs.charCodeAt(i);cg._buf=u8.buffer;CAPGEO=cg;
+  loadSample();buildCaps();autoAlign();renderUI();}
+
+
+return { destroy() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener("keydown", onKey); controls.dispose(); renderer.dispose(); pmrem.dispose(); root.innerHTML = ""; root.classList.remove("mlkr"); } };
+}
