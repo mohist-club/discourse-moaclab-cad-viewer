@@ -144,13 +144,27 @@ function boxUV(g){g.computeBoundingBox();const p=g.attributes.position;if(!g.att
 const roleMats={top:new THREE.MeshPhysicalMaterial(),bot:new THREE.MeshPhysicalMaterial(),wt:new THREE.MeshPhysicalMaterial(),plate:new THREE.MeshPhysicalMaterial()};
 const model=new THREE.Group(),orient=new THREE.Group();model.add(orient);kb.add(model);
 const selBox=new THREE.BoxHelper(undefined,0x0095f6);selBox.visible=false;scene.add(selBox);
-function clearModel(){orient.clear();S.flip=false;S.parts=[];S.sel=-1;selBox.visible=false;}
+function clearModel(){orient.clear();S.flip=false;S.yaw=false;S.rest=null;S.parts=[];S.sel=-1;selBox.visible=false;}
 function addPart(mesh,name,color){mesh.castShadow=mesh.receiveShadow=true;if(!mesh.geometry.attributes.uv)boxUV(mesh.geometry);
   const own=new THREE.MeshPhysicalMaterial({color:color||'#9a9a9a',roughness:.5,metalness:0,side:THREE.DoubleSide});
   S.parts.push({mesh,name:name||('零件 '+(S.parts.length+1)),role:guessRole(name),own});}
 function guessRole(n){n=(n||'').toLowerCase();if(/plate|定位板/.test(n))return'plate';if(/weight|配重|铜块/.test(n))return'wt';if(/top|upper|上壳/.test(n))return'top';if(/bottom|lower|下壳|case|外壳/.test(n))return'bot';if(/pcb|switch|轴|stab|卫星/.test(n))return'other';return'bot';}
-function normalize(){orient.quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),S.flip?Math.PI:0).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),S.up==='z'?-Math.PI/2:0));orient.scale.setScalar(S.unit);orient.position.set(0,0,0);model.updateMatrixWorld(true);
+function normalize(){orient.quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),(S.flip?Math.PI:0)+(S.yaw?Math.PI/2:0)).multiply(S.rest||new THREE.Quaternion()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),S.up==='z'?-Math.PI/2:0));orient.scale.setScalar(S.unit);orient.position.set(0,0,0);model.updateMatrixWorld(true);
   const b=new THREE.Box3().setFromObject(orient);const c=b.getCenter(new THREE.Vector3());orient.position.set(-c.x,-b.min.y,-c.z);model.updateMatrixWorld(true);frame();resetBake();}
+// 键盘长边转到左右方向（有的图纸长边沿 Y 轴画）
+// 让键盘平放在自己的底面上：找朝下的大平面里、能托住整机的那一个（楔形底壳的图纸常常是定位板水平画的）
+function restOnBottom(){S.rest=null;S.flip=false;S.yaw=false;normalize();const groups=new Map(),A=new THREE.Vector3(),B=new THREE.Vector3(),C=new THREE.Vector3(),n=new THREE.Vector3(),e=new THREE.Vector3();const verts=[];
+  for(const p of S.parts){const g=p.mesh.geometry,pos=g.attributes.position,idx=g.index,M=p.mesh.matrixWorld,cnt=(idx?idx.count:pos.count)/3,step=Math.max(1,Math.floor(pos.count/30000));
+    for(let i=0;i<pos.count;i+=step)verts.push(A.fromBufferAttribute(pos,i).applyMatrix4(M).clone());
+    for(let t=0;t<cnt;t++){A.fromBufferAttribute(pos,idx?idx.getX(t*3):t*3).applyMatrix4(M);B.fromBufferAttribute(pos,idx?idx.getX(t*3+1):t*3+1).applyMatrix4(M);C.fromBufferAttribute(pos,idx?idx.getX(t*3+2):t*3+2).applyMatrix4(M);
+      n.subVectors(B,A).cross(e.subVectors(C,A));const L=n.length();if(L<1e-9)continue;n.divideScalar(L);if(n.y>-.9)continue;
+      const k=Math.round(n.x*100)+','+Math.round(n.z*100);let q=groups.get(k);if(!q){q={a:0,n:new THREE.Vector3(),d:[]};groups.set(k,q);}q.a+=L/2;q.n.addScaledVector(n,L/2);q.d.push(A.dot(n),L/2);}}
+  let best=null;for(const q of [...groups.values()].sort((a,b)=>b.a-a.a).slice(0,6)){const nn=q.n.clone().normalize();let sup=-1e9;for(const v of verts)sup=Math.max(sup,v.dot(nn));
+    let on=0;
+    for(let i=0;i<q.d.length;i+=2)if(q.d[i]>sup-.6)on+=q.d[i+1];if(!best||on>best.on)best={on,n:nn};}
+  const ang=best?Math.acos(Math.min(1,-best.n.y))*180/Math.PI:0;
+  if(best&&best.on>500&&ang>.3&&ang<15){S.rest=new THREE.Quaternion().setFromUnitVectors(best.n,new THREE.Vector3(0,-1,0));normalize();}}
+function autoYaw(){const f=S.flip;restOnBottom();const s=new THREE.Box3().setFromObject(orient).getSize(new THREE.Vector3());S.yaw=s.z>s.x*1.05;S.flip=f;normalize();}
 function guessUnit(){orient.rotation.set(0,0,0);orient.scale.setScalar(1);orient.position.set(0,0,0);model.updateMatrixWorld(true);const s=new THREE.Box3().setFromObject(orient).getSize(new THREE.Vector3());const m=Math.max(s.x,s.y,s.z);
   S.unit=m<1.5?1000:m<45?10:1;$('unit').value=String(S.unit);}
 function frame(){const b=new THREE.Box3().setFromObject(kb);const s=b.getSize(new THREE.Vector3());S.scale=Math.max(.5,Math.max(s.x,s.z)/305);setView(S.view);}
@@ -188,7 +202,7 @@ async function loadFile(f){const ext=(f.name.split('.').pop()||'').toLowerCase()
     else if(ext==='stl'){const g=new STLLoader().parse(buf);g.computeVertexNormals();const mesh=new THREE.Mesh(g);orient.add(mesh);addPart(mesh,f.name.replace(/\.[^.]+$/,''));S.up='z';guessUnit();}
     else throw new Error('不支持的格式：'+ext);
     if(!S.parts.length)throw new Error('文件里没有可显示的网格');
-    $('up').value=S.up;$('unit').value=String(S.unit);S.fileName=f.name;S.fileSize=f.size;S.sample=false;normalize();assignMats();S.manual=false;fitCaps(true);busy('');
+    $('up').value=S.up;$('unit').value=String(S.unit);S.fileName=f.name;S.fileSize=f.size;S.sample=false;autoYaw();assignMats();S.manual=false;fitCaps(true);busy('');
   }catch(e){console.error(e);busy('');$('ioErr').textContent='';alertBox('载入失败：'+(e.message||e));}}
 function alertBox(t){$('fileInfo').textContent=t;$('fileInfo').style.color='var(--red)';setTimeout(()=>{$('fileInfo').style.color='';},6000);}
 // ---------- 外观 ----------
@@ -229,8 +243,9 @@ function buildCaps(){if(!CAPGEO)return;let keys;try{keys=parseKLEText(S.layout);
   if(cy+CELL>atlas.height){atlas.height=cy+CELL;atlasTex.dispose();}
   for(const k of keys){const ri=rowsY.indexOf(Math.round(k.y));k.row=prof[Math.min(ri,prof.length-1)]||4;k.last=ri===N-1;
     const g=capGeo(k.w,k.row);capUV(g,k);const m=new THREE.Mesh(g,capMat);m.castShadow=m.receiveShadow=true;
-    m.position.set((k.x+k.w/2-(minX+maxX)/2)*U,0,(k.y+k.h/2-(minY+maxY)/2)*U);caps.add(m);}
+    k.px=(k.x+k.w/2-(minX+maxX)/2)*U;k.pz=(k.y+k.h/2-(minY+maxY)/2)*U;m.position.set(k.px,0,k.pz);caps.add(m);}
   KEYS=keys;S.layoutSize=[(maxX-minX)*U,(maxY-minY)*U];drawAtlas();placeCaps();}
+function keyOffsets(offs){S.keyOff=offs&&offs.length===caps.children.length?offs:null;caps.children.forEach((m,i)=>{const k=KEYS[i],o=S.keyOff?S.keyOff[i]:[0,0];m.position.set(k.px+o[0],0,k.pz+o[1]);});}
 function placeCaps(){const a=S.align;caps.position.set(a.x,a.y,a.z);caps.rotation.set(a.tilt*Math.PI/180,0,0);caps.visible=S.capsOn;resetBake();}
 // ---------- 按图纸识别配列 ----------
 // 1) 定位板上的轴孔：把定位板转平，取侧壁三角形，按位置连通成孔，13–16 mm 的方孔就是轴位；
@@ -250,21 +265,29 @@ function plateScan(plates,tilt){const R=new THREE.Matrix4().makeRotationX(-tilt*
       e1.subVectors(vb,va);e2.subVectors(vc,va);e1.cross(e2);const L=e1.length();if(L<1e-9||Math.abs(e1.y/L)>.3)continue;
       const i0=add(va),i1=add(vb),i2=add(vc);uni(i0,i1);uni(i1,i2);}}
   const boxes=new Map();for(let i=0;i<parent.length;i++){const r=find(i);let b=boxes.get(r);if(!b){b=[1e9,1e9,-1e9,-1e9];boxes.set(r,b);}const x=pts[i*3],z=pts[i*3+2];if(x<b[0])b[0]=x;if(z<b[1])b[1]=z;if(x>b[2])b[2]=x;if(z>b[3])b[3]=z;}
-  const holes=[],hr=new Set();for(const [r,b] of boxes){const w=b[2]-b[0],h=b[3]-b[1];if(w>13.2&&w<16.2&&h>13.2&&h<16.2){holes.push([(b[0]+b[2])/2,(b[1]+b[3])/2]);hr.add(r);}}
+  const holes=[],hr=new Set();for(const [r,b] of boxes){const w=b[2]-b[0],h=b[3]-b[1];if(h>13.2&&h<16.2&&w>13.2&&w<135){holes.push([(b[0]+b[2])/2,(b[1]+b[3])/2,w]);if(w<16.2)hr.add(r);}}
   // 轴孔侧壁的顶点拟合板面 y = a·z + b，top 是板上表面相对拟合面的高度
   let n=0,sz=0,sy=0,szz=0,szy=0;for(let i=0;i<parent.length;i++){if(!hr.has(find(i)))continue;const y=pts[i*3+1],z=pts[i*3+2];n++;sz+=z;sy+=y;szz+=z*z;szy+=z*y;}
   const fa=n>2?(n*szy-sz*sy)/(n*szz-sz*sz||1):0,fb=n?(sy-fa*sz)/n:0;let ft=-1e9;for(let i=0;i<parent.length;i++){if(hr.has(find(i)))ft=Math.max(ft,pts[i*3+1]-(fa*pts[i*3+2]+fb));}
   return{holes,top,w:box[2]-box[0],d:box[3]-box[1],fit:{a:fa,b:fb,top:n?ft:0}};}
 function matchLayout(holes,cands,noFlip){const bx=[Math.min(...holes.map(h=>h[0])),Math.max(...holes.map(h=>h[0]))],bz=[Math.min(...holes.map(h=>h[1])),Math.max(...holes.map(h=>h[1]))];let best=null;
   if(!cands){cands=[];for(const [sz] of SIZES)for(const [bt] of BOTTOMS){if(bt==='hhkb'&&sz!=='60')continue;cands.push({size:sz,bottom:bt,T:tmplCenters(layoutRows(sz,bt))});}}
+  const med=a=>{a=[...a].sort((p,q)=>p-q);return a[a.length>>1];};
   for(const {size:sz,bottom:bt,T} of cands){
     for(const flip of noFlip?[false]:[false,true]){const C=flip?T.map(([x,z])=>[-x,-z]):T;let tx=(bx[0]+bx[1])/2,tz=(bz[0]+bz[1])/2;
       const nn=(x,z)=>{let bd=1e9,dx0=0,dz0=0;for(const [cx,cz] of C){const dx=x-cx-tx,dz=z-cz-tz,d=dx*dx+dz*dz;if(d<bd){bd=d;dx0=dx;dz0=dz;}}return[Math.sqrt(bd),dx0,dz0];};
       for(let it=0;it<15;it++){let sx=0,sz2=0,n=0;for(const [x,z] of holes){const [d,dx,dz]=nn(x,z);if(d<9.5){sx+=dx;sz2+=dz;n++;}}if(!n)break;tx+=sx/n;tz+=sz2/n;}
-      let hit=0,err=0;for(const [x,z] of holes){const [d]=nn(x,z);if(d<3){hit++;err+=d;}}
-      let cov=0;for(const [cx,cz] of C){if(holes.some(([x,z])=>Math.hypot(x-cx-tx,z-cz-tz)<3))cov++;}
-      const score=(holes.length-hit)+(C.length-cov)+err/Math.max(1,hit)*.1;
-      if(!best||score<best.score)best={score,size:sz,bottom:bt,flip,tx,tz,hit,cov,n:C.length,err:err/Math.max(1,hit)};}}
+      // 按行校正：有的板 F 行和数字行之间没有 0.5u 间隔，整行上下挪
+      const rows=new Map();C.forEach(([cx,cz],i)=>{const k=Math.round(cz*10);if(!rows.has(k))rows.set(k,[]);rows.get(k).push(i);});
+      const rowDz=new Array(C.length).fill(0);
+      for(const idx of rows.values()){const dz=[];for(const i of idx){const [cx,cz]=C[i];let bd=14,bz0=null;for(const [x,z] of holes){if(Math.abs(x-cx-tx)<4&&Math.abs(z-cz-tz)<bd){bd=Math.abs(z-cz-tz);bz0=z-cz-tz;}}if(bz0!==null)dz.push(bz0);}
+        const d=dz.length>=Math.max(2,idx.length*.3)?med(dz):0;for(const i of idx)rowDz[i]=d;}
+      // 每个键位吸附到 4 mm 内最近的孔
+      const offs=[],used=new Set();let cov=0,err=0;
+      C.forEach(([cx,cz],i)=>{const px=cx+tx,pz=cz+tz+rowDz[i];let bd=4,bj=-1;holes.forEach(([x,z],j)=>{const d=Math.hypot(x-px,z-pz);if(d<bd){bd=d;bj=j;}});
+        if(bj>=0){cov++;err+=bd;used.add(bj);offs.push([holes[bj][0]-cx-tx,holes[bj][1]-cz-tz]);}else offs.push([0,rowDz[i]]);});
+      const hit=used.size,score=(holes.length-hit)+(C.length-cov)+err/Math.max(1,cov)*.1;
+      if(!best||score<best.score)best={score,size:sz,bottom:bt,flip,tx,tz,hit,cov,n:C.length,err:err/Math.max(1,cov),offs};}}
   return best;}
 function setLayout(size,bottom){S.size=size;S.bottom=bottom==='hhkb'&&size!=='60'?'wkl':bottom;S.custom=false;S.layout=kleText(layoutRows(S.size,S.bottom));$('kle').value=S.layout;buildCaps();}
 // ---------- 键帽位置（自动固定，不需要手动对位） ----------
@@ -284,13 +307,14 @@ function fitCaps(auto){model.updateMatrixWorld(true);if(auto&&S.custom)S.custom=
     let m=matchLayout(scan.holes,cands,!auto); // 手动选配列时不翻转图纸，前后方向在识别时已定
     if(m.flip){S.flip=!S.flip;normalize();model.updateMatrixWorld(true);({tilt,scan}=flatScan(src.g));m=matchLayout(scan.holes,cands);}
     if(auto)setLayout(m.size,m.bottom);
+    keyOffsets(m.offs);
     const f=scan.fit,P=new THREE.Vector3(m.tx,f.a*m.tz+f.b+f.top+CAP_ABOVE,m.tz).applyAxisAngle(new THREE.Vector3(1,0,0),tilt*Math.PI/180);
     S.align={x:+P.x.toFixed(2),y:+P.y.toFixed(2),z:+P.z.toFixed(2),tilt:+tilt.toFixed(2)};
     const miss=m.n-m.cov,extra=scan.holes.length-m.hit,name=S.custom?'自定义 KLE 配列':layoutName(m.size||S.size,m.bottom||S.bottom);
     const stat=`找到 ${scan.holes.length} 个轴孔，对上 ${m.cov}/${m.n} 个键位，平均偏差 ${m.err.toFixed(1)} mm`;
     S.detect=(auto?`按轴孔识别为 ${name}：${stat}`:`已选择 ${name}，按轴孔对位：${stat}`)+(miss||extra?`（模板里 ${miss} 个键位没有孔，${extra} 个孔不在模板里${m.cov<m.n*.7?'，这个配列和轴孔对不上，可能选错了':'，可能是多配列定位板'}）`:'')+(S.flip?'。图纸前后方向已自动翻转。':'。');
     $('alignNote').textContent=`键帽中心对准「${src.g.map(p=>p.name).join('、')}」的轴孔，倾角 ${tilt.toFixed(1)}°，键帽底面在板面上方 ${CAP_ABOVE} mm。`;}
-  else{const vis=S.parts.filter(p=>p.mesh.visible&&p.role!=='hide');const pl=vis.filter(p=>p.role==='plate');const body=vis.filter(p=>p.role==='top'||p.role==='bot');
+  else{keyOffsets(null);const vis=S.parts.filter(p=>p.mesh.visible&&p.role!=='hide');const pl=vis.filter(p=>p.role==='plate');const body=vis.filter(p=>p.role==='top'||p.role==='bot');
     if(auto){let why,u,rows;if(pl.length){const sc=plateScan(pl,0);u=sc.w/U;rows=sc.d/U;why=`图纸里没有找到轴孔，按定位板尺寸 ${sc.w.toFixed(0)}×${sc.d.toFixed(0)} mm 估计`;}
       else if(body.length){const b=new THREE.Box3();body.forEach(p=>b.expandByObject(p.mesh));const sz=b.getSize(new THREE.Vector3());u=(sz.x-22)/U;rows=(sz.z-22)/U;why=`图纸里没有定位板和轴孔，按外壳尺寸 ${sz.x.toFixed(0)}×${sz.z.toFixed(0)} mm 估计`;}
       if(why){const size=u<15.6?'60':u<17.2?(rows>5.6?'75':'65'):'tkl';setLayout(size,S.bottom);S.detect=`${why}为 ${SIZE_N[size]}（约 ${u.toFixed(1)}u 宽、${rows.toFixed(1)} 排）。底排要看轴孔才能判断，先用 ${BOTTOM_N[S.bottom]}，请按实物选择。`;}
@@ -366,8 +390,8 @@ $('plist').addEventListener('click',e=>{if(e.target.tagName==='SELECT')return;co
 function selectPart(i){S.sel=i;const p=S.parts[i];if(p){selBox.setFromObject(p.mesh);selBox.visible=true;if(roleMats[p.role])S.editRole=p.role;}else selBox.visible=false;renderUI();const row=$('plist').querySelector(`.prow[data-i="${i}"]`);row&&row.scrollIntoView({block:'nearest'});}
 $('roleCode').addEventListener('change',e=>{const er=S.editRole;const c=S.roles[S.link&&er==='bot'?'top':er];c.code=e.target.value.trim();assignMats();renderUI();});
 $('link').onchange=e=>{S.link=e.target.checked;assignMats();renderUI();};
-$('unit').onchange=e=>{S.unit=+e.target.value;normalize();fitCaps(!S.manual);};
-$('up').onchange=e=>{S.up=e.target.value;normalize();fitCaps(!S.manual);};
+$('unit').onchange=e=>{S.unit=+e.target.value;autoYaw();fitCaps(!S.manual);};
+$('up').onchange=e=>{S.up=e.target.value;autoYaw();fitCaps(!S.manual);};
 $('file').onchange=e=>{const f=e.target.files[0];if(f)loadFile(f);e.target.value='';};
 $('sample').onclick=loadSample;
 $('kleApply').onclick=()=>{S.layout=$('kle').value;S.custom=true;buildCaps();if($('kleErr').textContent)return;S.manual=true;fitCaps(false);};
