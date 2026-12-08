@@ -108,7 +108,7 @@ const camera=new THREE.PerspectiveCamera(30,1,5,8000);
 const controls=new OrbitControls(camera,renderer.domElement);
 controls.enableDamping=true;controls.target.set(0,22,0);controls.minDistance=120;controls.maxDistance=1400;
 // 不让相机转到桌面以下、也不拉到背景纸后面，否则画面只剩一片灰
-controls.maxPolarAngle=Math.PI*.47;controls.screenSpacePanning=false;
+controls.maxPolarAngle=Math.PI*.94;controls.screenSpacePanning=false;
 controls.addEventListener('change',()=>{const t=controls.target,s=S.scale||1;const ty=Math.min(Math.max(t.y,0),120*s),tx=Math.min(Math.max(t.x,-300*s),300*s),tz=Math.min(Math.max(t.z,-200*s),200*s);if(ty!==t.y||tx!==t.x||tz!==t.z){const d=new THREE.Vector3(tx-t.x,ty-t.y,tz-t.z);t.add(d);camera.position.add(d);}});
 const key=new THREE.DirectionalLight(0xffffff,2.5);key.position.set(470,470,240);key.castShadow=false;
 key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-320,right:320,top:240,bottom:-240,near:50,far:1600});key.shadow.bias=-0.0004;key.shadow.normalBias=0.4;
@@ -423,7 +423,7 @@ $('openOut').onclick=()=>openSheet(S.sheet==='out'?null:'out');
 $('sheetX').onclick=()=>openSheet(null);
 const SHEET_T={kb:['键盘图纸','选一块键盘，或上传自己的图纸'],layout:['配列','大小和底排，默认按图纸轴孔自动识别'],cap:['键帽','GMK 套装按官方配色，可改色号'],scene:['场景','模拟真实拍摄的桌面和背景'],out:['导出渲染图','选视角、比例和尺寸，一次生成多张']};
 function openSheet(k){S.sheet=k;if(k&&k!=='out')S.last=k;if(!k&&selBox.visible){selBox.visible=false;S.sel=-1;}renderUI();if(k)setTimeout(()=>{const f=root.querySelector('#mlkr-pane-'+k+' .card.on, #mlkr-pane-'+k+' button, #mlkr-pane-'+k+' input');f&&f.focus({preventScroll:true});},0);}
-const VIEW_N=[['iso','等轴'],['front','正面'],['top','顶面'],['side','侧面'],['back','背面']];
+const VIEW_N=[['iso','等轴'],['front','正面'],['top','顶面'],['side','侧面'],['back','背面'],['under','底面']];
 function capHex(caps){const o={};for(const [k] of CODE_KEYS){const r=resolveCode(caps.colors[k]);o[k]=r?r.hex:'#cccccc';}return o;}
 // 迷你键盘：按字母、修饰、点缀三色画三排
 function miniKb(caps,big){const c=capHex(caps),acc=tokens(caps.accent).length?c.accBg:c.modBg,m=c.modBg,a=c.baseBg,h=big?11:6;
@@ -563,15 +563,17 @@ function setScene(){if(!SCENES.some(x=>x[0]===S.scene))S.scene='studio';const c=
   groundMat.uniforms.op.value=c.sh;groundMat.uniforms.col.value.set(c.sc);renderer.toneMappingExposure=c.exp;setFog();
   stage.style.background=c.bg;stage.classList.toggle('dark',scene.background.getHSL({}).l<.4);}
 function setFog(){const s=S.scale||1;scene.fog=new THREE.Fog(scene.background,950*s,2900*s);}
-const VIEWS={iso:[340,300,430],front:[0,90,560],top:[0,640,40],side:[600,120,0],back:[-260,200,-470]};
+const VIEWS={iso:[340,300,430],front:[0,90,560],top:[0,640,40],side:[600,120,0],back:[-260,200,-470],under:[220,-420,300]};
 // 窄画面（手机、竖图）把相机拉远，整把键盘留在画面里
 function setView(k,asp){S.view=k;const s=(S.scale||1)*Math.max(1,(asp||camera.aspect||1.5)<1?1.05/(asp||camera.aspect):1.45/(asp||camera.aspect||1.5));camera.position.set(...VIEWS[k].map(v=>v*s));controls.maxDistance=Math.max(1400*(S.scale||1),camera.position.length()*1.35);controls.target.set(0,18*s,0);controls.update();if(scene.background)setFog();
   root.querySelectorAll('#mlkr-views button').forEach(b=>b.className='pill'+(b.dataset.k===S.view?' on':''));}
 function resize(){const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;const a0=camera.aspect;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();if(Math.abs(camera.aspect-a0)/a0>.1&&S.scale)setView(S.view);}
 const ro=new ResizeObserver(resize);ro.observe(stage);
-let raf=0,alive=true;function loop(){if(!alive)return;controls.update();if(bakeN<BAKE_MAX)bakeStep(6);ground.visible=camera.position.y>1;if(selBox.visible&&S.sel>=0)selBox.update();renderer.render(scene,camera);raf=requestAnimationFrame(loop);}
+// 相机转到桌面以下看底部时，藏起桌面和接触阴影，只留纯色背景
+function floorVis(){const up=camera.position.y>1;ground.visible=up;set.visible=up;}
+let raf=0,alive=true;function loop(){if(!alive)return;controls.update();if(bakeN<BAKE_MAX)bakeStep(6);floorVis();if(selBox.visible&&S.sel>=0)selBox.update();renderer.render(scene,camera);raf=requestAnimationFrame(loop);}
 // ---------- 出图 ----------
-function snap(w,h){if(bakeN<BAKE_MAX)bakeStep(BAKE_MAX);const sv=selBox.visible;selBox.visible=false;const pr=renderer.getPixelRatio(),r=stage.getBoundingClientRect();const a=camera.aspect;renderer.setPixelRatio(1);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera);const url=renderer.domElement.toDataURL('image/png');renderer.setPixelRatio(pr);renderer.setSize(r.width,r.height,false);camera.aspect=a;camera.updateProjectionMatrix();selBox.visible=sv;return url;}
+function snap(w,h){floorVis();if(bakeN<BAKE_MAX)bakeStep(BAKE_MAX);const sv=selBox.visible;selBox.visible=false;const pr=renderer.getPixelRatio(),r=stage.getBoundingClientRect();const a=camera.aspect;renderer.setPixelRatio(1);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera);const url=renderer.domElement.toDataURL('image/png');renderer.setPixelRatio(pr);renderer.setSize(r.width,r.height,false);camera.aspect=a;camera.updateProjectionMatrix();selBox.visible=sv;return url;}
 function dataBlob(url){const bin=atob(url.split(',')[1]),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);return new Blob([u8],{type:'image/png'});}
 $('shot').onclick=()=>{const [w,h]=expDims();const v0=S.view;const base=$('title').textContent.replace(/[\\/:*?"<>|\s·]+/g,'_').replace(/_+/g,'_');const files=[];busy('正在生成渲染图…');
   setTimeout(()=>{for(const v of S.exp.views){setView(v,w/h);const url=snap(w,h);files.push({filename:`${base}_${(VIEW_N.find(x=>x[0]===v)||[v,v])[1]}_${w}x${h}.png`,data:dataBlob(url),url});}
