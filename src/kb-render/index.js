@@ -51,7 +51,8 @@ const DEF_ROLE={top:{mat:'al63',fin:'anoB',col:'ASV101',code:''},bot:{mat:'al63'
 // ---------- 键帽套装 ----------
 const CODE_KEYS=[['baseBg','字母键底色'],['baseLeg','字母键字色'],['modBg','修饰键底色'],['modLeg','修饰键字色'],['accBg','点缀键底色'],['accLeg','点缀键字色']];
 const BUILTIN_CAPS=[
-  {type:'moaclab-keycaps',version:1,name:'GMK Rudy R2（Standard Base）',profile:'cherry',colors:{baseBg:'CP',baseLeg:'RAL 5003',modBg:'RAL 5003',modLeg:'CP',accBg:'RAL 1002',accLeg:'RAL 5003'},accent:'Esc, Enter',alpha:'\\',legend:'gmk'},
+  {type:'moaclab-keycaps',version:1,name:'GMK Rudy R2（Standard Base）',profile:'cherry',colors:{baseBg:'CP',baseLeg:'RAL 5003',modBg:'RAL 5003',modLeg:'CP',accBg:'RAL 1002',accLeg:'RAL 5003'},accent:'',alpha:'F1, F2, F3, F4, F9, F10, F11, F12, \\',legend:'gmk'},
+  {type:'moaclab-keycaps',version:1,name:'GMK Rudy R2（金色 Esc、Enter、方向键）',profile:'cherry',colors:{baseBg:'CP',baseLeg:'RAL 5003',modBg:'RAL 5003',modLeg:'CP',accBg:'RAL 1002',accLeg:'RAL 5003'},accent:'Esc, Enter, ←, ↑, →, ↓',alpha:'F1, F2, F3, F4, F9, F10, F11, F12, \\',legend:'gmk'},
   {type:'moaclab-keycaps',version:1,name:'示例：白黑（RAL 9003 / 9005）',profile:'cherry',colors:{baseBg:'RAL 9003',baseLeg:'RAL 9005',modBg:'RAL 7035',modLeg:'RAL 9005',accBg:'RAL 3020',accLeg:'RAL 9003'},accent:'Esc',alpha:'',legend:'gmk'}
 ];
 // ---------- 配列预设（KLE 格式） ----------
@@ -330,7 +331,7 @@ function fitCaps(auto){model.updateMatrixWorld(true);if(auto&&S.custom)S.custom=
       $('alignNote').textContent='图纸里没有轴孔也没有定位板，键帽按整机顶部居中放置，位置是估计的。把定位板零件设成「定位板」会更准。';}}
   placeCaps();renderUI();}
 // 字符
-const GMK_MOD={'backspace':'⟵','tab':'⇤\n⇥','caps lock':'⇩','enter':'↵','shift':'⇧','ctrl':'Control','control':'Control','win':'Super','super':'Super','alt':'Alt','fn':'Fn','esc':'Esc','menu':'Menu','home':'Home','end':'End','pgup':'PgUp','pgdn':'PgDn','del':'Del','delete':'Del','ins':'Ins'};
+const GMK_MOD={'backspace':'⟵','tab':'⇤\n⇥','caps lock':'⇩','enter':'↵','shift':'⇧','ctrl':'Control','control':'Control','win':'Super','super':'Super','alt':'Alt','fn':'Fn','esc':'Esc','menu':'Menu','home':'Home','end':'End','pgup':'PgUp','pgdn':'PgDn','del':'Delete','delete':'Delete','ins':'Insert','insert':'Insert','prtsc':'Print','scrlk':'Scroll'};
 const tokens=s=>String(s||'').split(/[,，]/).map(t=>t.trim()).filter(Boolean);
 function kindOf(k,acc,alpha){const lines=k.lab.split('\n').map(t=>t.trim()).filter(Boolean),low=lines.map(t=>t.toLowerCase());
   const hit=list=>list.some(t=>low.includes(t.toLowerCase()));
@@ -347,7 +348,7 @@ function drawAtlas(){const g=atlas.getContext('2d');const {c}=capColors();const 
     const x0=x+((wb-tx)/2+1.7)*mmx,y0=y+(.042*18.16+1.5)*mmy;g.textAlign='left';g.textBaseline='top';
     if(word&&/^[A-Za-z]/.test(word)){g.font=`500 ${2.0*mmy*1.35}px ${F}`;g.fillText(word,x0,y0+7.2*mmy);}
     else if(word){g.font=`400 ${(lines.length>1?4.2:5.6)*mmy}px ${F}`;lines.forEach((t,i)=>g.fillText(t,x0,y0-.6*mmy+i*3.6*mmy));}
-    else if(lines.length===1){g.font=`600 ${(lines[0].length>2?2.2:3.3)*mmy*1.38}px ${F}`;g.fillText(lines[0],x0,y0);}
+    else if(lines.length===1){g.font=`600 ${(lines[0].length>2||/^F\d+$/.test(lines[0])?2.2:3.3)*mmy*1.38}px ${F}`;g.fillText(lines[0],x0,y0);}
     else{g.font=`600 ${2.5*mmy*1.38}px ${F}`;g.fillText(lines[0],x0,y0);g.fillText(lines[1],x0,y0+4.4*mmy);}}
   atlasTex.needsUpdate=true;}
 // ---------- 界面 ----------
