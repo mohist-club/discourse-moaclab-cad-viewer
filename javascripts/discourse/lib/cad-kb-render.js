@@ -4,6 +4,18 @@
 // STEP / IGES files are converted in the browser by the plugin runtime's
 // occt-import-js, the same one the viewer uses.
 import { formatAssets } from "./cad-formats";
+import { readUploadResponse } from "./cad-upload-errors";
+
+// 「保存搭配」时把显示用的网格（GLB）作为普通附件上传，需要登录，站点 authorized_extensions 要包含 glb
+async function uploadFile(file) {
+  const form = new FormData();
+  form.append("upload_type", "composer");
+  form.append("synchronous", "true");
+  form.append("file", file, file.name);
+  const token = document.querySelector("meta[name='csrf-token']")?.content || "";
+  const response = await fetch("/uploads.json", { method: "POST", credentials: "same-origin", headers: token ? { "X-CSRF-Token": token } : undefined, body: form });
+  return await readUploadResponse(response);
+}
 
 const BODY_CLASS = "mlcv-kb-render-on";
 
@@ -47,6 +59,7 @@ export default function installKbRender({ themeSettings, assetBase, t }) {
         loadScript: assets.loadScript,
         occtScriptUrl: `${assetBase}/occt-import-js-v055.js`,
         occtWasmUrl: `${assetBase}/occt-import-js-v055.wasm`,
+        upload: uploadFile,
       });
     }).catch((error) => {
       // eslint-disable-next-line no-console
