@@ -381,13 +381,14 @@ function bottomFromPlate(m,scan,tilt,plates){const alts=[];
   // 板面高度：定位板自身俯视的中位数
   const pm=surfaceMaps(rot(collectTriangles(plates.map(p=>p.mesh))),220);const ys=[];if(pm)for(const y of pm.top)if(Number.isFinite(y))ys.push(y);if(!ys.length)return null;ys.sort((a,b)=>a-b);const plateTop=ys[ys.length>>1];
   const low=new Uint8Array(all.W*all.H);for(let k=0;k<low.length;k++)low[k]=all.top[k]<plateTop-.8?1:0;
-  const res=near.map(a=>{const pts=a.T.map(([x,z],i)=>[x+a.tx+(a.offs?.[i]?.[0]||0),z+a.tz+(a.offs?.[i]?.[1]||0)]);
-    const zb=Math.max(...a.T.map(([,z])=>z)),row=pts.filter((p,i)=>Math.abs(a.T[i][1]-zb)<1);
-    const xs=pts.map(p=>p[0]),zr=row[0][1];const region=[Math.min(...xs)-U/2,zr-U/2+2,Math.max(...xs)+U/2,zr+U/2-2];
-    const rects=row.map(([x,z])=>[x-5,z-5,x+5,z+5]);return{a,fit:layoutFit(all,low,rects,region,1)};});
-  res.sort((p,q)=>q.fit-p.fit||p.a.score-q.a.score);
-  const top=res[0];if(res.length>1&&top.fit-res[1].fit<.02&&top.a.score>best)return null;
-  return{m:top.a,note:res.map(r=>`${BOTTOM_N[r.a.bottom]} ${(r.fit*100).toFixed(0)}%`).join('、')};}
+  // 每个底排键位中心取 6 mm 见方：透过轴孔能看到下面（比板面低）的格子不到一半，就是「键帽压在门牙/实心板上」。
+  // 被挡住的键位最少的底排胜；一样多时按轴孔得分（WK 与 WKL 的区别正是门牙处有没有键）。
+  const lowAt=(x,z)=>{const g0=Math.floor((x-3-all.x0)/all.cell),g1=Math.floor((x+3-all.x0)/all.cell),h0=Math.floor((z-3-all.z0)/all.cell),h1=Math.floor((z+3-all.z0)/all.cell);let n=0,l=0;
+    for(let h=Math.max(0,h0);h<=Math.min(all.H-1,h1);h++)for(let g=Math.max(0,g0);g<=Math.min(all.W-1,g1);g++){n++;l+=low[h*all.W+g];}return n?l/n:1;};
+  const res=near.map(a=>{const zb=Math.max(...a.T.map(([,z])=>z));let blocked=0;
+    a.T.forEach(([x,z],i)=>{if(Math.abs(z-zb)>=1)return;if(lowAt(x+a.tx+(a.offs?.[i]?.[0]||0),z+a.tz+(a.offs?.[i]?.[1]||0))<.5)blocked++;});return{a,blocked};});
+  res.sort((p,q)=>p.blocked-q.blocked||p.a.score-q.a.score);
+  return{m:res[0].a,note:'底排键位被挡：'+res.map(r=>`${BOTTOM_N[r.a.bottom]} ${r.blocked}`).join('、')};}
 const CAP_ABOVE=6;
 // 没有定位板时：常见外壳的定位板面比边框低 5–8 mm，键帽底面在板面上方 6 mm，约比边框低 1 mm
 const CAP_BELOW_RIM=1;
