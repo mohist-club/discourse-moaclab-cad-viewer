@@ -26,3 +26,9 @@
 - RAL Classic 色值表（`src/kb-render/ral-classic.json`）：取自 npm 包 `ral-colors` 1.0.1（https://github.com/ieskudero/ral-colors ），许可 MIT。RAL 是 RAL gGmbH 的商标，屏幕色值只是近似。
 - 键帽网格（`src/kb-render/cherry-caps.json`）：按 KeyV2（https://github.com/rsheldiii/KeyV2 ，GPL-3.0）公开的 Cherry 尺寸参数，仿照 OPK（https://github.com/cubiq/OPK ，Apache-2.0）的建模步骤，用 CadQuery 自行生成；没有复制两者的代码或模型文件。
 - STEP / IGES 转换在运行时加载插件已发布的 occt-import-js（`/plugins/discourse-moaclab-tools/viewer/v055/`），本组件不包含它。
+
+## Matrix 键帽资料（0.22.4 起）
+
+- 用于：`src/kb-render/gmk-matrix.json`（GMK 套装的字母 / 修饰 / 点缀色号，由 `scripts/build-gmk-matrix.py` 提取）和 `src/kb-render/index.js` 里的 GMK 色号表（色号和 hex）。
+- 来源：https://matrixzj.github.io/docs/gmk-keycaps/ （https://github.com/matrixzj/matrixzj.github.io ）
+- 许可：CC BY-NC-ND 4.0，Copyright © Matrix Zou
