@@ -281,7 +281,7 @@ function assignMats(){const r=S.roles;if(S.link)Object.assign(r.bot,{mat:r.top.m
   for(const p of S.parts){p.mesh.visible=p.role!=='hide';p.mesh.material=roleMats[p.role]||p.own;}resetBake();}
 // ---------- 键帽 ----------
 const U=19.05;const caps=new THREE.Group();kb.add(caps);
-const capMat=new THREE.MeshPhysicalMaterial({roughness:.36,metalness:0,specularIntensity:.55,sheen:.15,sheenRoughness:.6});
+const capMat=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.36,metalness:0,specularIntensity:.55,sheen:.15,sheenRoughness:.6});
 {const gN=noiseTex(true);gN.repeat.set(40,40);capMat.normalMap=gN;capMat.normalScale=new THREE.Vector2(.015,.015);}
 // 每格四周留 PAD 像素同色边：贴图缩小采样（mipmap）时不会混进相邻键帽的颜色，否则深色键帽边缘会出现一圈浅色亮边
 const CELL=128,PAD=10,atlas=document.createElement('canvas');atlas.width=2048;atlas.height=(CELL+2*PAD)*12;
@@ -293,7 +293,14 @@ function capGeo(w,row){const near=WIDTHS.reduce((a,b)=>Math.abs(b-w)<Math.abs(a-
   for(let i=0;i<e.nv;i++){let x=q[i*3]/100;const y=q[i*3+1]/100,z=q[i*3+2]/100;
     if(near!==w){const half=wn/2,core=half-4.5;x=Math.abs(x)<=core?x*(wb/2-4.5)/core:Math.sign(x)*(Math.abs(x)-core+(wb/2-4.5));} // 只拉伸中段，保住两端倒角
     pos[i*3]=x;pos[i*3+1]=z;pos[i*3+2]=-y;}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setIndex(new THREE.BufferAttribute(new Uint16Array(ix),1));g.computeVertexNormals();return g;}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setIndex(new THREE.BufferAttribute(new Uint16Array(ix),1));g.computeVertexNormals();capAO(g);return g;}
+// 键帽侧壁的近似环境光遮蔽：真实键盘相邻键帽互相挡光，侧壁越往下越暗。实时阴影解不出 0.9 mm 的缝，
+// 不做这一步时侧壁和顶面一样亮，正面看每条缝都像在发光。顶面（法线朝上）不受影响。
+function capAO(g){const p=g.attributes.position,n=g.attributes.normal,c=new Float32Array(p.count*3);let top=0;
+  for(let i=0;i<p.count;i++)top=Math.max(top,p.getY(i));
+  for(let i=0;i<p.count;i++){const t=Math.min(1,Math.max(0,p.getY(i)/(top||1))),ny=n.getY(i);
+    const side=Math.min(1,Math.max(0,(.8-ny)/.45)),a=1-side*(1-(.18+.72*Math.pow(t,1.8)));c[i*3]=c[i*3+1]=c[i*3+2]=a;}
+  g.setAttribute('color',new THREE.BufferAttribute(c,3));}
 function capUV(g,k){const p=g.attributes.position,uv=new Float32Array(p.count*2),wb=k.w*U-.89;
   for(let i=0;i<p.count;i++){uv[i*2]=(k.cell[0]+(p.getX(i)/wb+.5)*k.cell[2])/atlas.width;uv[i*2+1]=(k.cell[1]+(p.getZ(i)/18.16+.5)*CELL)/atlas.height;}
   g.setAttribute('uv',new THREE.BufferAttribute(uv,2));}
