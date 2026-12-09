@@ -29,11 +29,13 @@ const $=id=>root.querySelector('#mlkr-'+id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let RALT=RAL_DATA;
 // ---------- 色号 ----------
-const GMK={CP:['#ece8e1','GMK CP（取自官方渲染，非官方色值）']};
+// GMK 色号 → 颜色：来自 Matrix Zou 的 GMK Color Codes（https://matrixzj.github.io/docs/gmk-keycaps/ColorCodes/ ，CC BY-NC-ND 4.0），
+// 只取色号和 hex 两列。CP 保留按 Rudy 官方原图取样的值（Matrix 表里是 #e1dbd1），已调好的 Rudy 套装不变。
+const GMK={CP:['#ece8e1','GMK CP（取自官方渲染）'],'GE1':['#ebd400','GMK GE1'],'CV':['#f8c200','GMK CV'],'N6':['#e5a100','GMK N6'],'V2':['#ee6900','GMK V2'],'MG1':['#cb3d6e','GMK MG1'],'3C':['#c87e74','GMK 3C'],'RO2':['#dd1126','GMK RO2'],'V1':['#d02f1c','GMK V1'],'P3':['#bc251e','GMK P3'],'RO1':['#8d242f','GMK RO1'],'DY':['#5d437e','GMK DY'],'TU2':['#00a4a9','GMK TU2'],'TU1':['#00627a','GMK TU1'],'N5':['#0084c2','GMK N5'],'V4':['#00589f','GMK V4'],'3A':['#7fa580','GMK 3A'],'3B':['#768e72','GMK 3B'],'AE':['#689b34','GMK AE'],'N7':['#00773a','GMK N7'],'BR1':['#653c25','GMK BR1'],'WS4':['#eee2d0','GMK WS4'],'WS1':['#f7f2ea','GMK WS1'],'GR1':['#c5c7ca','GMK GR1'],'2M':['#c6c9c7','GMK 2M'],'3K':['#ccc6c0','GMK 3K'],'T9':['#c3c3ba','GMK T9'],'L9':['#d8d2c3','GMK L9'],'U9':['#aca693','GMK U9'],'CB':['#9b9284','GMK CB'],'BJ':['#91867a','GMK BJ'],'2B':['#727474','GMK 2B'],'CC':['#67635b','GMK CC'],'N9':['#393b3b','GMK N9'],'CR':['#171718','GMK CR']};
 function resolveCode(code){const s=String(code||'').trim();if(!s)return null;let m;
   if((m=s.match(/^#?([0-9a-f]{6})$/i)))return{hex:'#'+m[1].toLowerCase(),name:'#'+m[1].toLowerCase()};
   if((m=s.match(/^(?:RAL\s*)?(\d{4})$/i))&&RALT[m[1]])return{hex:RALT[m[1]][0],name:'RAL '+m[1]+' '+RALT[m[1]][1]};
-  const g=GMK[s.toUpperCase()];if(g)return{hex:g[0],name:g[1]};return null;}
+  const g=GMK[s.toUpperCase().replace(/^GMK\s*/,'')];if(g)return{hex:g[0],name:g[1]};return null;}
 // ---------- 外壳材料与工艺 ----------
 const MATS={al63:{n:'6063 铝',raw:'#d3d5d9'},al75:{n:'7075 铝',raw:'#cbcdd1'},ss:{n:'不锈钢',raw:'#c3c5c8'},brass:{n:'黄铜',raw:'#d9b468'},cu:{n:'红铜',raw:'#d2885a'},pc:{n:'PC / 塑料',raw:'#e9e9e9'}};
 const FINS={
@@ -59,6 +61,9 @@ const CAT_CAPS=GMK_CAT.sets;
 const BUILTIN_CAPS=[
   {type:'moaclab-keycaps',version:1,name:'GMK Rudy R2（Standard Base）',profile:'cherry',colors:{baseBg:'CP',baseLeg:'RAL 5003',modBg:'RAL 5003',modLeg:'CP',accBg:'RAL 1002',accLeg:'RAL 5003'},accent:'',alpha:'F1, F2, F3, F4, F9, F10, F11, F12, \\',legend:'gmk'},
   {type:'moaclab-keycaps',version:1,name:'GMK Rudy R2（金色 Esc、Enter、方向键）',profile:'cherry',colors:{baseBg:'CP',baseLeg:'RAL 5003',modBg:'RAL 5003',modLeg:'CP',accBg:'RAL 1002',accLeg:'RAL 5003'},accent:'Esc, Enter, ←, ↑, →, ↓',alpha:'F1, F2, F3, F4, F9, F10, F11, F12, \\',legend:'gmk'},
+  // GMK NTD（ZLightningZAP 设计）：字母 Pantone 421 C 底 + 3555 C 字，修饰 RAL 7024 底 + 2705 C 字，点缀 3555 C 底 + 2705 C 字（Matrix 键帽数据库 / Geekhack IC 帖，Wayne 12-09 提供）
+  // Pantone 没有公开色值表，hex 取 colorxs.com 的换算：421 C #B2B4B2、3555 C #491D70、2705 C #A7A4E0
+  {type:'moaclab-keycaps',version:1,name:'GMK NTD',designer:'ZLightningZAP',profile:'cherry',colors:{baseBg:'#B2B4B2',baseLeg:'#491D70',modBg:'RAL 7024',modLeg:'#A7A4E0',accBg:'#491D70',accLeg:'#A7A4E0'},accent:'Enter',alpha:'',legend:'gmk'},
   {type:'moaclab-keycaps',version:1,name:'示例：白黑（RAL 9003 / 9005）',profile:'cherry',colors:{baseBg:'RAL 9003',baseLeg:'RAL 9005',modBg:'RAL 7035',modLeg:'RAL 9005',accBg:'RAL 3020',accLeg:'RAL 9003'},accent:'Esc',alpha:'',legend:'gmk'}
 ];
 // ---------- 配列预设（KLE 格式） ----------
