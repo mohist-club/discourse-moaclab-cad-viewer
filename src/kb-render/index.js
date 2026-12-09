@@ -40,8 +40,9 @@ function resolveCode(code){const s=String(code||'').trim();if(!s)return null;let
 // ---------- 外壳材料与工艺 ----------
 const MATS={al63:{n:'6063 铝',raw:'#d3d5d9'},al75:{n:'7075 铝',raw:'#cbcdd1'},ss:{n:'不锈钢',raw:'#c3c5c8'},brass:{n:'黄铜',raw:'#d9b468'},cu:{n:'红铜',raw:'#d2885a'},pc:{n:'PC / 塑料',raw:'#e9e9e9'}};
 const FINS={
-  anoB:{n:'阳极喷砂',m:['al63','al75'],p:{metalness:.88,roughness:.46},blast:1},
-  anoG:{n:'阳极亮面',m:['al63','al75'],p:{metalness:.9,roughness:.17}},
+  // 阳极氧化是染色的透明氧化膜盖在铝上，看到的主要是膜的颜色，金属反射只占一小部分；金属度太高时颜色随角度忽亮忽暗、偏离色板
+  anoB:{n:'阳极喷砂',m:['al63','al75'],p:{metalness:.3,roughness:.45},blast:1},
+  anoG:{n:'阳极亮面',m:['al63','al75'],p:{metalness:.35,roughness:.2}},
   sprM:{n:'喷涂哑光',m:['al63','al75','ss','pc'],p:{metalness:0,roughness:.62},blast:.5},
   sprG:{n:'烤漆亮光',m:['al63','al75','ss','brass','cu','pc'],p:{metalness:0,roughness:.32,clearcoat:1,clearcoatRoughness:.04}},
   pvd:{n:'PVD 镀膜',m:['ss','brass'],p:{metalness:1,roughness:.13}},
@@ -282,7 +283,8 @@ function assignMats(){const r=S.roles;if(S.link)Object.assign(r.bot,{mat:r.top.m
 const U=19.05;const caps=new THREE.Group();kb.add(caps);
 const capMat=new THREE.MeshPhysicalMaterial({roughness:.36,metalness:0,specularIntensity:.55,sheen:.15,sheenRoughness:.6});
 {const gN=noiseTex(true);gN.repeat.set(40,40);capMat.normalMap=gN;capMat.normalScale=new THREE.Vector2(.015,.015);}
-const CELL=128,atlas=document.createElement('canvas');atlas.width=2048;atlas.height=CELL*10;
+// 每格四周留 PAD 像素同色边：贴图缩小采样（mipmap）时不会混进相邻键帽的颜色，否则深色键帽边缘会出现一圈浅色亮边
+const CELL=128,PAD=10,atlas=document.createElement('canvas');atlas.width=2048;atlas.height=(CELL+2*PAD)*12;
 const atlasTex=new THREE.CanvasTexture(atlas);atlasTex.flipY=false;atlasTex.colorSpace=THREE.SRGBColorSpace;atlasTex.anisotropy=8;capMat.map=atlasTex;
 let CAPGEO=null;const WIDTHS=[1,1.25,1.5,1.75,2,2.25,2.75,6.25,7];
 function capGeo(w,row){const near=WIDTHS.reduce((a,b)=>Math.abs(b-w)<Math.abs(a-w)?b:a);const e=CAPGEO[`${near}u_r${row}`];
@@ -322,8 +324,8 @@ function buildCaps(){if(!CAPGEO)return;let keys;try{keys=parseKLEText(S.layout);
   const rowsY=[...new Set(keys.map(k=>Math.round(k.y)))].sort((a,b)=>a-b);const N=rowsY.length;
   const prof=N>=6?[1,1,2,3,4,4]:N===5?[1,2,3,4,4]:N===4?[2,3,4,4]:[3,3,3,3];
   // 图集排布
-  let cx=0,cy=0;for(const k of keys){const w=k.w*CELL;if(cx+w>atlas.width){cx=0;cy+=CELL;}k.cell=[cx,cy,w];cx+=w;}
-  if(cy+CELL>atlas.height){atlas.height=cy+CELL;atlasTex.dispose();}
+  let cx=0,cy=0;for(const k of keys){const w=k.w*CELL;if(cx+w+2*PAD>atlas.width){cx=0;cy+=CELL+2*PAD;}k.cell=[cx+PAD,cy+PAD,w];cx+=w+2*PAD;}
+  if(cy+CELL+2*PAD>atlas.height){atlas.height=cy+CELL+2*PAD;atlasTex.dispose();}
   for(const k of keys){const ri=rowsY.indexOf(Math.round(k.y));k.row=prof[Math.min(ri,prof.length-1)]||4;k.last=ri===N-1;
     const g=capGeo(k.w,k.row);capUV(g,k);const m=new THREE.Mesh(g,capMat);m.castShadow=m.receiveShadow=true;
     k.px=(k.x+k.w/2-(minX+maxX)/2)*U;k.pz=(k.y+k.h/2-(minY+maxY)/2)*U;m.position.set(k.px,0,k.pz);caps.add(m);}
@@ -337,13 +339,20 @@ const kit=new THREE.Group();kb.add(kit);
 const swMat=new THREE.MeshStandardMaterial({color:0x2a2b2e,roughness:.55,metalness:0});
 const kitPlateMat=new THREE.MeshStandardMaterial({color:0x3a3c40,roughness:.45,metalness:.55});
 const SW_GEO=(()=>{const g=new THREE.CylinderGeometry(12/Math.SQRT2,15.6/Math.SQRT2,5.2,4,1);g.rotateY(Math.PI/4);g.translate(0,2.6,0);return g;})();
-let swMesh=null,kitPlate=null;
-function buildKit(){if(swMesh){kit.remove(swMesh);swMesh.dispose();swMesh=null;}if(kitPlate){kit.remove(kitPlate);kitPlate.geometry.dispose();kitPlate=null;}
+// 缝底遮光：实物键帽高 8–11 mm、缝只有 0.9 mm，光照不进缝底，看下去是一条黑线；实时渲染的阴影贴图分辨不了这么窄的缝，
+// 缝里的定位板会被照亮，显得缝又宽又亮。所以在每个键位下、键帽底面以下 0.3 mm 铺一块按 19.05 mm 键距的深色薄片，相邻键位连成一片。
+const shadeMat=new THREE.MeshStandardMaterial({color:0x111113,roughness:.95,metalness:0});
+const SHADE_GEO=new THREE.BoxGeometry(1,.4,1);SHADE_GEO.translate(0,-.5,0);
+let swMesh=null,kitPlate=null,shadeMesh=null;
+function buildKit(){if(swMesh){kit.remove(swMesh);swMesh.dispose();swMesh=null;}if(shadeMesh){kit.remove(shadeMesh);shadeMesh.dispose();shadeMesh=null;}if(kitPlate){kit.remove(kitPlate);kitPlate.geometry.dispose();kitPlate=null;}
   const plateY=-CAP_ABOVE;const n=caps.children.length;
   if(n){const M=new THREE.Matrix4();swMesh=new THREE.InstancedMesh(SW_GEO,swMat,KEYS.reduce((a,k)=>a+(k.w>=2?3:1),0));let j=0;
     caps.children.forEach((m,i)=>{const k=KEYS[i],xs=k.w>=2?[0,-(k.w>=6?50:12),(k.w>=6?50:12)]:[0];  // 长键加两颗卫星轴位置的轴座
       for(const dx of xs){M.makeTranslation(m.position.x+dx,plateY,m.position.z);swMesh.setMatrixAt(j++,M);}});
-    swMesh.castShadow=false;swMesh.receiveShadow=true;kit.add(swMesh);}
+    swMesh.castShadow=false;swMesh.receiveShadow=true;kit.add(swMesh);
+    shadeMesh=new THREE.InstancedMesh(SHADE_GEO,shadeMat,n);const Q=new THREE.Quaternion(),V=new THREE.Vector3();
+    caps.children.forEach((m,i)=>{const k=KEYS[i];shadeMesh.setMatrixAt(i,M.compose(V.set(m.position.x,0,m.position.z),Q,new THREE.Vector3(k.w*U+.02,1,(k.h||1)*U+.02)));});
+    shadeMesh.castShadow=false;shadeMesh.receiveShadow=false;kit.add(shadeMesh);}
   if(S.kitPlate){const [w,d]=S.kitPlate;kitPlate=new THREE.Mesh(new THREE.BoxGeometry(w,1.5,d),kitPlateMat);kitPlate.position.set(0,plateY-.75,0);kitPlate.receiveShadow=true;kit.add(kitPlate);}}
 function placeCaps(){const a=S.align;caps.position.set(a.x,a.y,a.z);caps.rotation.set(a.tilt*Math.PI/180,0,0);caps.visible=S.capsOn;
   kit.position.copy(caps.position);kit.rotation.copy(caps.rotation);buildKit();kit.visible=S.capsOn;resetBake();}
@@ -485,7 +494,7 @@ function capColors(){const c={};let bad=[];for(const [k,n] of CODE_KEYS){const r
   (S.caps.groups||[]).forEach((g,i)=>{c['g'+i+'Bg']=resolveCode(g.bg)?.hex||c.modBg;c['g'+i+'Leg']=resolveCode(g.leg)?.hex||c.modLeg;});return{c,bad};}
 function drawAtlas(){const g=atlas.getContext('2d');const {c}=capColors();const acc=tokens(S.caps.accent),alpha=tokens(S.caps.alpha),mods=tokens(S.caps.mods),groups=(S.caps.groups||[]).map(g=>tokens(g.keys));const F='"Helvetica Neue",Helvetica,Arial,sans-serif';
   g.fillStyle=c.baseBg;g.fillRect(0,0,atlas.width,atlas.height);
-  for(const k of KEYS){const [x,y,w]=k.cell;const kind=kindOf(k,acc,alpha,mods,groups);k.kind=kind;g.fillStyle=c[kind+'Bg'];g.fillRect(x,y,w,CELL);if(!k.lab.trim())continue;
+  for(const k of KEYS){const [x,y,w]=k.cell;const kind=kindOf(k,acc,alpha,mods,groups);k.kind=kind;g.fillStyle=c[kind+'Bg'];g.fillRect(x-PAD,y-PAD,w+2*PAD,CELL+2*PAD);if(!k.lab.trim())continue;
     g.fillStyle=c[kind+'Leg'];const wb=k.w*U-.89,mmx=w/wb,mmy=CELL/18.16,tx=wb-6.31;const raw=k.lab.split('\n').map(t=>t.trim()).filter(Boolean);
     const word=GMK_MOD[raw.join(' ').toLowerCase()];const lab=word||raw.join('\n');const lines=lab.split('\n');
     if(S.caps.legend==='center'){g.textAlign='center';g.textBaseline='middle';const cxp=x+w/2,cyp=y+(.042*18.16+7.3)*mmy;
