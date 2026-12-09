@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as THREE from "three";
+import { supportAreas, collectTriangles, uprightFrame } from "../src/kb-render/orient.js";
+
+// 简化的键盘：整块底壳、边框上壳、带 61 个轴孔的定位板，长 300、深 110、高 30
+function keyboard() {
+  const parts = [];
+  const add = (g) => parts.push({ geometry: g, matrixWorld: new THREE.Matrix4() });
+  const ext = (shape, depth, y0) => { const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }); g.rotateX(Math.PI / 2); g.translate(0, y0 + depth, 0); return g; };
+  const rect = (w, d) => { const s = new THREE.Shape(); s.moveTo(-w / 2, -d / 2); s.lineTo(w / 2, -d / 2); s.lineTo(w / 2, d / 2); s.lineTo(-w / 2, d / 2); s.closePath(); return s; };
+  const plate = rect(288, 98);
+  for (let r = 0; r < 5; r++) { for (let c = 0; c < 12; c++) { const h = new THREE.Path(); const x = -130 + c * 19.05 + r * 4, z = -38 + r * 19.05; h.moveTo(x - 7, z - 7); h.lineTo(x - 7, z + 7); h.lineTo(x + 7, z + 7); h.lineTo(x + 7, z - 7); h.closePath(); plate.holes.push(h); } }
+  const frame = rect(300, 110); frame.holes.push(rect(289, 99));
+  add(ext(rect(300, 110), 4, 0));
+  add(ext(frame, 12, 18));
+  add(ext(plate, 1.5, 22));
+  return parts;
+}
+
+function rotated(parts, q) {
+  const M = new THREE.Matrix4().makeRotationFromQuaternion(q);
+  return parts.map((p) => ({ geometry: p.geometry, matrixWorld: M }));
+}
+
+const E = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x * Math.PI / 180, y * Math.PI / 180, z * Math.PI / 180));
+
+for (const [name, q] of Object.entries({ upright: E(0, 0, 0), standing: E(-90, 0, 0), sideways: E(0, 0, 90), upsideDown: E(180, 0, 0), yawed: E(0, 90, 0), random1: E(37, -61, 113), random2: E(-128, 22, -47) })) {
+  test(`uprightFrame puts the thickness on Y and the long side on X (${name})`, () => {
+    const kb = keyboard();
+    const f = uprightFrame(rotated(kb, q));
+    const total = f.q.clone().multiply(q);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(total);
+    const long = new THREE.Vector3(1, 0, 0).applyQuaternion(total);
+    assert.ok(Math.abs(up.y) > 0.999, `up axis ${up.toArray()}`);
+    assert.ok(Math.abs(long.x) > 0.999, `long axis ${long.toArray()}`);
+  });
+}
+
+test("supportAreas sees the solid bottom as larger than the framed top", () => {
+  const s = supportAreas(collectTriangles(keyboard()), 3);
+  assert.ok(s.down > s.up * 1.4, JSON.stringify(s));
+});
