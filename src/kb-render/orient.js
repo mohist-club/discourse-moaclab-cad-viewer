@@ -302,7 +302,7 @@ export function topOpening(map, depth = 1.5) {
   const cx = map.x0 + ((best.gx0 + best.gx1 + 1) / 2) * map.cell, cz = map.z0 + ((best.gz0 + best.gz1 + 1) / 2) * map.cell;
   // 开口要占整机俯视面积的一大半才算（避免把铭牌凹槽、USB 口当成开口）
   if (best.n < 0.35 * map.W * map.H) { return null; }
-  return { cx, cz, w, d, rim: p.a * cx + p.c * cz + p.b, slopeZ: p.c };
+  return { cx, cz, w, d, rim: p.a * cx + p.c * cz + p.b, slopeZ: p.c, low };
 }
 
 // 整机厚度（顶面 - 底面）在前后两条边上的平均值，厚的一侧是后面；返回 +1 表示后面在 -Z（不用翻），-1 表示在 +Z
@@ -312,4 +312,27 @@ export function backSign(map) {
   const minZ = avg(0, rows), maxZ = avg(map.H - rows, map.H);
   if (Math.abs(minZ - maxZ) < 1.5) { return 0; }
   return minZ > maxZ ? 1 : -1;
+}
+
+// 底排判断：在键位区（region，世界坐标 [x0,z0,x1,z1]）里逐格比对「这里该有键」（落在某个键的矩形里）和
+// 「这里是开口」（比边框低），返回吻合的比例。HHKB 底排两端没有键，外壳在那里留「门牙」（实心凸起）；
+// WK、WK 7u、WKL 的键位排布不同，空位处也是实心。所以哪个底排和开口形状最吻合就是哪个。
+export function layoutFit(map, low, rects, region, shrink = 1.2) {
+  let hit = 0, n = 0;
+  const gx0 = Math.max(0, Math.floor((region[0] - map.x0) / map.cell)), gx1 = Math.min(map.W - 1, Math.ceil((region[2] - map.x0) / map.cell));
+  const gz0 = Math.max(0, Math.floor((region[1] - map.z0) / map.cell)), gz1 = Math.min(map.H - 1, Math.ceil((region[3] - map.z0) / map.cell));
+  for (let z = gz0; z <= gz1; z++) {
+    for (let x = gx0; x <= gx1; x++) {
+      const X = map.x0 + (x + 0.5) * map.cell, Z = map.z0 + (z + 0.5) * map.cell;
+      let inKey = false, nearEdge = false;
+      for (const r of rects) {
+        if (X > r[0] + shrink && X < r[2] - shrink && Z > r[1] + shrink && Z < r[3] - shrink) { inKey = true; break; }
+        if (X > r[0] - shrink && X < r[2] + shrink && Z > r[1] - shrink && Z < r[3] + shrink) { nearEdge = true; }
+      }
+      if (!inKey && nearEdge) { continue; }
+      n++;
+      if (inKey === !!low[z * map.W + x]) { hit++; }
+    }
+  }
+  return n ? hit / n : 0;
 }
