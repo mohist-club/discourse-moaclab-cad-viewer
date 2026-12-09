@@ -1445,7 +1445,8 @@ body.mlcv-preview-modal.ig-desktop-app {
 body.mlcv-preview-modal .moaclab-cad-viewer-page { overflow: hidden; }
 
 // 键盘渲染页 /viewer?mode=render（0.15.0）：页面本身的样式在 assets/kb-render.js 里，以 .mlkr 为前缀
-body.mlcv-kb-render-on #main-outlet > *:not(.mlcv-kb-render) {
+// 客户端的标签栏（.ig-app-toolbar）和侧栏头（.ig-app-sidehead）也挂在 #main-outlet 里，不能一起藏掉
+body.mlcv-kb-render-on #main-outlet > *:not(.mlcv-kb-render, .ig-app-toolbar, .ig-app-sidehead) {
   display: none !important;
 }
 .mlcv-kb-render {
