@@ -32,3 +32,4 @@
 - 用于：`src/kb-render/gmk-matrix.json`（GMK 套装的字母 / 修饰 / 点缀色号，由 `scripts/build-gmk-matrix.py` 提取）和 `src/kb-render/index.js` 里的 GMK 色号表（色号和 hex）。
 - 来源：https://matrixzj.github.io/docs/gmk-keycaps/ （https://github.com/matrixzj/matrixzj.github.io ）
 - 许可：CC BY-NC-ND 4.0，Copyright © Matrix Zou
+- 0.22.8 起：资料里用 Pantone 写的色号，按 Pantone 官网 color finder 公布的 sRGB 换算（社区整理的数据 https://gist.github.com/jonmchan/5919468a189eaf036f134f963137ccb2 ，TCX 色号用 npm 包 pantone-tcx 的数据，ISC，Copyright © 2025 Pedro Duque；均只在生成时读取，不打包），少数缺的查 https://www.colorxs.com/ 。Matrix 色号表外的 GMK 色号（WS2、GR4 等）、资料留空的格子，从 Matrix 仓库里该套的色卡图或渲染图取样，取样位置写在脚本 EXTRA / OVR 注释里。Pantone® 是 Pantone LLC 的商标，这里的颜色只是屏幕近似值。
