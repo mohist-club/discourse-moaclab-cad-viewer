@@ -305,8 +305,25 @@ function buildCaps(){if(!CAPGEO)return;let keys;try{keys=parseKLEText(S.layout);
     const g=capGeo(k.w,k.row);capUV(g,k);const m=new THREE.Mesh(g,capMat);m.castShadow=m.receiveShadow=true;
     k.px=(k.x+k.w/2-(minX+maxX)/2)*U;k.pz=(k.y+k.h/2-(minY+maxY)/2)*U;m.position.set(k.px,0,k.pz);caps.add(m);}
   KEYS=keys;S.layoutSize=[(maxX-minX)*U,(maxY-minY)*U];drawAtlas();placeCaps();}
-function keyOffsets(offs){S.keyOff=offs&&offs.length===caps.children.length?offs:null;caps.children.forEach((m,i)=>{const k=KEYS[i],o=S.keyOff?S.keyOff[i]:[0,0];m.position.set(k.px+o[0],0,k.pz+o[1]);});}
-function placeCaps(){const a=S.align;caps.position.set(a.x,a.y,a.z);caps.rotation.set(a.tilt*Math.PI/180,0,0);caps.visible=S.capsOn;resetBake();}
+function keyOffsets(offs){S.keyOff=offs&&offs.length===caps.children.length?offs:null;caps.children.forEach((m,i)=>{const k=KEYS[i],o=S.keyOff?S.keyOff[i]:[0,0];m.position.set(k.px+o[0],0,k.pz+o[1]);});buildKit();}
+const CAP_ABOVE=6;
+// 键帽下面的「套件」：键帽底边 18.16 mm、间距 19.05 mm，键帽之间本来就有约 0.9 mm 的缝（上窄下宽，斜看更宽），
+// 实物从缝里看到的是轴体和定位板。图纸常常只有外壳，没有轴体，缝里就露出外壳底面的颜色，看着像键帽没对齐。
+// 所以每个键位下面都放一颗 MX 轴体外壳（底 15.6 mm、高 5.2 mm），图纸里没有定位板时再垫一块深色板面（板面在键帽底面下方 CAP_ABOVE）。
+const kit=new THREE.Group();kb.add(kit);
+const swMat=new THREE.MeshStandardMaterial({color:0x2a2b2e,roughness:.55,metalness:0});
+const kitPlateMat=new THREE.MeshStandardMaterial({color:0x3a3c40,roughness:.45,metalness:.55});
+const SW_GEO=(()=>{const g=new THREE.CylinderGeometry(12/Math.SQRT2,15.6/Math.SQRT2,5.2,4,1);g.rotateY(Math.PI/4);g.translate(0,2.6,0);return g;})();
+let swMesh=null,kitPlate=null;
+function buildKit(){if(swMesh){kit.remove(swMesh);swMesh.dispose();swMesh=null;}if(kitPlate){kit.remove(kitPlate);kitPlate.geometry.dispose();kitPlate=null;}
+  const plateY=-CAP_ABOVE;const n=caps.children.length;
+  if(n){const M=new THREE.Matrix4();swMesh=new THREE.InstancedMesh(SW_GEO,swMat,KEYS.reduce((a,k)=>a+(k.w>=2?3:1),0));let j=0;
+    caps.children.forEach((m,i)=>{const k=KEYS[i],xs=k.w>=2?[0,-(k.w>=6?50:12),(k.w>=6?50:12)]:[0];  // 长键加两颗卫星轴位置的轴座
+      for(const dx of xs){M.makeTranslation(m.position.x+dx,plateY,m.position.z);swMesh.setMatrixAt(j++,M);}});
+    swMesh.castShadow=false;swMesh.receiveShadow=true;kit.add(swMesh);}
+  if(S.kitPlate){const [w,d]=S.kitPlate;kitPlate=new THREE.Mesh(new THREE.BoxGeometry(w,1.5,d),kitPlateMat);kitPlate.position.set(0,plateY-.75,0);kitPlate.receiveShadow=true;kit.add(kitPlate);}}
+function placeCaps(){const a=S.align;caps.position.set(a.x,a.y,a.z);caps.rotation.set(a.tilt*Math.PI/180,0,0);caps.visible=S.capsOn;
+  kit.position.copy(caps.position);kit.rotation.copy(caps.rotation);buildKit();kit.visible=S.capsOn;resetBake();}
 // ---------- 按图纸识别配列 ----------
 // 1) 定位板上的轴孔：把定位板转平，取侧壁三角形，按位置连通成孔，13–16 mm 的方孔就是轴位；
 // 2) 和各个配列模板的轴位比对（平移迭代 + 前后颠倒各试一次），漏掉和多出的轴位最少者胜；
@@ -389,7 +406,7 @@ function bottomFromPlate(m,scan,tilt,plates){const alts=[];
     a.T.forEach(([x,z],i)=>{if(Math.abs(z-zb)>=1)return;if(lowAt(x+a.tx+(a.offs?.[i]?.[0]||0),z+a.tz+(a.offs?.[i]?.[1]||0))<.5)blocked++;});return{a,blocked};});
   res.sort((p,q)=>p.blocked-q.blocked||p.a.score-q.a.score);
   return{m:res[0].a,note:'底排键位被挡：'+res.map(r=>`${BOTTOM_N[r.a.bottom]} ${r.blocked}`).join('、')};}
-const CAP_ABOVE=6;
+
 // 没有定位板时：常见外壳的定位板面比边框低 5–8 mm，键帽底面在板面上方 6 mm，约比边框低 1 mm
 const CAP_BELOW_RIM=1;
 function holeSource(){const vis=S.parts.filter(p=>p.mesh.visible&&p.role!=='hide');const pl=vis.filter(p=>p.role==='plate');
@@ -397,7 +414,7 @@ function holeSource(){const vis=S.parts.filter(p=>p.mesh.visible&&p.role!=='hide
   let best=null;for(const p of [...vis.filter(p=>p.role!=='plate'&&p.role!=='other'),...vis.filter(p=>p.role==='other')]){const sc=plateScan([p],0);if(sc.holes.length>=30&&(!best||sc.holes.length>best.scan.holes.length))best={g:[p],scan:sc};}
   return best;}
 function flatScan(g){const s0=plateScan(g,0);const tilt=-Math.atan(s0.fit.a)*180/Math.PI;return{tilt,scan:plateScan(g,tilt)};}
-function fitCaps(auto){model.updateMatrixWorld(true);if(auto&&S.custom)S.custom=false;const src=holeSource();S.plate=src?src.g:null;
+function fitCaps(auto){model.updateMatrixWorld(true);S.kitPlate=null;if(auto&&S.custom)S.custom=false;const src=holeSource();S.plate=src?src.g:null;
   if(src){let {tilt,scan}=flatScan(src.g);
     const cands=auto?null:[S.custom?{size:'',bottom:'',T:keyCenters(parseKLEText(S.layout))}:{size:S.size,bottom:S.bottom,T:tmplCenters(layoutRows(S.size,S.bottom))}];
     let m=matchLayout(scan.holes,cands,!auto); // 手动选配列时不翻转图纸，前后方向在识别时已定
@@ -427,9 +444,9 @@ function fitCaps(auto){model.updateMatrixWorld(true);if(auto&&S.custom)S.custom=
       const a=(n*szy-sz*sy)/(n*szz-sz*sz||1),b=(sy-a*sz)/n;let top=-1e9;for(let i=0;i<pts.length;i+=2)top=Math.max(top,pts[i]-(a*pts[i+1]+b));
       const c=box.getCenter(new THREE.Vector3());S.align={x:+c.x.toFixed(2),z:+c.z.toFixed(2),y:+(a*c.z+b+top+CAP_ABOVE).toFixed(2),tilt:+(-Math.atan(a)*180/Math.PI).toFixed(2)};
       $('alignNote').textContent=`图纸里没有轴孔，键帽按定位板板面居中放置（板面上方 ${CAP_ABOVE} mm），位置是估计的。`;}
-    else if(open){S.align={x:+open.cx.toFixed(2),z:+open.cz.toFixed(2),y:+(open.rim-CAP_BELOW_RIM).toFixed(2),tilt:+(-Math.atan(open.slopeZ)*180/Math.PI).toFixed(2)};
+    else if(open){S.kitPlate=[open.w,open.d];S.align={x:+open.cx.toFixed(2),z:+open.cz.toFixed(2),y:+(open.rim-CAP_BELOW_RIM).toFixed(2),tilt:+(-Math.atan(open.slopeZ)*180/Math.PI).toFixed(2)};
       $('alignNote').textContent=`图纸里没有轴孔和定位板，键帽按外壳顶部开口居中放置（键帽底面比边框低 ${CAP_BELOW_RIM} mm），位置是估计的。把定位板零件设成「定位板」会更准。`;}
-    else{const b=new THREE.Box3();vis.forEach(p=>b.expandByObject(p.mesh));const c=b.getCenter(new THREE.Vector3());S.align={x:+c.x.toFixed(2),z:+c.z.toFixed(2),y:+(b.max.y-4).toFixed(2),tilt:0};
+    else{S.kitPlate=[S.layoutSize[0]+1,S.layoutSize[1]+1];const b=new THREE.Box3();vis.forEach(p=>b.expandByObject(p.mesh));const c=b.getCenter(new THREE.Vector3());S.align={x:+c.x.toFixed(2),z:+c.z.toFixed(2),y:+(b.max.y-4).toFixed(2),tilt:0};
       $('alignNote').textContent='图纸里没有轴孔也没有定位板，键帽按整机顶部居中放置，位置是估计的。把定位板零件设成「定位板」会更准。';}}
   if(S.autoUp&&S.baked){const why={holes:'按轴孔和配列判断朝上的一面',plate:'按定位板位置判断朝上的一面',relief:'按外壳开口和平整的底面判断朝上的一面'}[S.upWhy]||'朝上的一面没法确定，按图纸原方向';$('alignNote').textContent=`图纸已自动转正（${why}；不对可在「朝上的轴」里手动选）。`+$('alignNote').textContent;}
   placeCaps();renderUI();}
