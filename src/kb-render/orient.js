@@ -173,20 +173,143 @@ export function uprightFrame(meshes) {
   return { q: new THREE.Quaternion().setFromRotationMatrix(M), up: u, long, how, share: dom?.share || 0 };
 }
 
-// 两个方向上「最外侧大平面」的面积，底面通常是一整块平板，顶面是边框加凹下去的定位板
-export function supportAreas({ normals, areas, verts }, tol) {
-  let lo = 1e18, hi = -1e18;
-  for (let i = 1; i < verts.length; i += 3) { if (verts[i] < lo) { lo = verts[i]; } if (verts[i] > hi) { hi = verts[i]; } }
-  let down = 0, upA = 0;
-  // normals 和 verts 的下标不同步（零面积三角形没有法线），这里按三角形重新算
-  for (let t = 0, j = 0; t < verts.length; t += 9) {
-    const ax = verts[t], ay = verts[t + 1], az = verts[t + 2], bx = verts[t + 3], by = verts[t + 4], bz = verts[t + 5], cx = verts[t + 6], cy = verts[t + 7], cz = verts[t + 8];
-    const nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay), ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az), nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-    const L = Math.hypot(nx, ny, nz);
-    if (L < 1e-9) { continue; }
-    const a = areas[j++], y = (ay + by + cy) / 3, ry = ny / L;
-    if (ry < -0.95 && y < lo + tol) { down += a; }
-    if (ry > 0.95 && y > hi - tol) { upA += a; }
+// ---------- 没有轴孔时的通用判断（俯视和仰视的「第一层表面」高度图） ----------
+// 键盘图纸的共性：底面是一整块封闭的平面（可以是楔形，斜的也是平面）；顶面是一圈边框围着往下凹的开口，
+// 键帽就装在这个开口里。所以：
+// - 哪面朝上：分别拟合两面外圈（边框）所在的平面，内部偏离这个平面越多的一面是顶面（凹进去的开口，或凸起的键帽）；
+// - 键帽放哪：顶面开口的范围就是键位区，开口宽度估配列大小，键帽底面略低于边框顶面；
+// - 前后：键盘后高前低，整机厚的一侧是后面。
+export function surfaceMaps({ verts }, target = 160) {
+  let x0 = 1e18, x1 = -1e18, z0 = 1e18, z1 = -1e18;
+  for (let i = 0; i < verts.length; i += 3) { const x = verts[i], z = verts[i + 2]; if (x < x0) { x0 = x; } if (x > x1) { x1 = x; } if (z < z0) { z0 = z; } if (z > z1) { z1 = z; } }
+  if (!(x1 > x0) || !(z1 > z0)) { return null; }
+  const cell = Math.max(x1 - x0, z1 - z0) / target;
+  const W = Math.ceil((x1 - x0) / cell) + 1, H = Math.ceil((z1 - z0) / cell) + 1;
+  const top = new Float32Array(W * H).fill(-Infinity), bot = new Float32Array(W * H).fill(Infinity);
+  for (let t = 0; t < verts.length; t += 9) {
+    const ax = (verts[t] - x0) / cell, az = (verts[t + 2] - z0) / cell, bx = (verts[t + 3] - x0) / cell, bz = (verts[t + 5] - z0) / cell, cx = (verts[t + 6] - x0) / cell, cz = (verts[t + 8] - z0) / cell;
+    const ay = verts[t + 1], by = verts[t + 4], cy = verts[t + 7];
+    const gx0 = Math.max(0, Math.floor(Math.min(ax, bx, cx))), gx1 = Math.min(W - 1, Math.ceil(Math.max(ax, bx, cx)));
+    const gz0 = Math.max(0, Math.floor(Math.min(az, bz, cz))), gz1 = Math.min(H - 1, Math.ceil(Math.max(az, bz, cz)));
+    const den = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    if (Math.abs(den) < 1e-12) {
+      // 竖直的面：只记它的顶点
+      for (const [x, z, y] of [[ax, az, ay], [bx, bz, by], [cx, cz, cy]]) { const k = Math.min(H - 1, Math.round(z)) * W + Math.min(W - 1, Math.round(x)); if (y > top[k]) { top[k] = y; } if (y < bot[k]) { bot[k] = y; } }
+      continue;
+    }
+    for (let z = gz0; z <= gz1; z++) {
+      for (let x = gx0; x <= gx1; x++) {
+        const l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / den, l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / den, l3 = 1 - l1 - l2;
+        if (l1 < -0.02 || l2 < -0.02 || l3 < -0.02) { continue; }
+        const y = l1 * ay + l2 * by + l3 * cy, k = z * W + x;
+        if (y > top[k]) { top[k] = y; }
+        if (y < bot[k]) { bot[k] = y; }
+      }
+    }
   }
-  return { down, up: upA };
+  // 外圈：每行、每列最外侧有东西的若干格
+  const ring = new Uint8Array(W * H), filled = (k) => top[k] > -Infinity;
+  const band = Math.max(2, Math.round(target * 0.015));
+  for (let z = 0; z < H; z++) {
+    let a = -1, b = -1;
+    for (let x = 0; x < W; x++) { if (filled(z * W + x)) { if (a < 0) { a = x; } b = x; } }
+    if (a < 0) { continue; }
+    for (let i = 0; i < band; i++) { if (a + i <= b) { ring[z * W + a + i] = 1; } if (b - i >= a) { ring[z * W + b - i] = 1; } }
+  }
+  for (let x = 0; x < W; x++) {
+    let a = -1, b = -1;
+    for (let z = 0; z < H; z++) { if (filled(z * W + x)) { if (a < 0) { a = z; } b = z; } }
+    if (a < 0) { continue; }
+    for (let i = 0; i < band; i++) { if (a + i <= b) { ring[(a + i) * W + x] = 1; } if (b - i >= a) { ring[(b - i) * W + x] = 1; } }
+  }
+  return { x0, z0, cell, W, H, top, bot, ring };
+}
+
+// 最小二乘拟合 y = a·x + c·z + b
+function fitPlane(map, arr, pick) {
+  let n = 0, sx = 0, sz = 0, sy = 0, sxx = 0, szz = 0, sxz = 0, sxy = 0, szy = 0;
+  for (let z = 0; z < map.H; z++) {
+    for (let x = 0; x < map.W; x++) {
+      const k = z * map.W + x, y = arr[k];
+      if (!Number.isFinite(y) || !pick(k)) { continue; }
+      const X = map.x0 + (x + 0.5) * map.cell, Z = map.z0 + (z + 0.5) * map.cell;
+      n++; sx += X; sz += Z; sy += y; sxx += X * X; szz += Z * Z; sxz += X * Z; sxy += X * y; szy += Z * y;
+    }
+  }
+  if (n < 3) { return null; }
+  // 正规方程 3×3（a, c, b）
+  const M = [[sxx, sxz, sx], [sxz, szz, sz], [sx, sz, n]], v = [sxy, szy, sy];
+  const det = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const D = det(M);
+  if (Math.abs(D) < 1e-9) { return { a: 0, c: 0, b: sy / n }; }
+  const col = (i) => M.map((r, j) => r.map((e, k) => (k === i ? v[j] : e)));
+  return { a: det(col(0)) / D, c: det(col(1)) / D, b: det(col(2)) / D };
+}
+
+const planeAt = (p, map, x, z) => p.a * (map.x0 + (x + 0.5) * map.cell) + p.c * (map.z0 + (z + 0.5) * map.cell) + p.b;
+
+// 外圈平面：先拟合一次，再只留最外侧那层（顶面取高的、底面取低的）重拟合，免得外圈里混进凹下去的板面
+function ringPlane(map, arr, side) {
+  let p = fitPlane(map, arr, (k) => map.ring[k]);
+  for (let it = 0; p && it < 2; it++) {
+    const keep = (k) => { if (!map.ring[k]) { return false; } const x = k % map.W, z = (k - x) / map.W, d = (arr[k] - planeAt(p, map, x, z)) * side; return d > -0.5; };
+    p = fitPlane(map, arr, keep) || p;
+  }
+  return p;
+}
+
+// 两面内部相对各自外圈平面的平均偏离（mm）
+export function faceRelief(map) {
+  const out = {};
+  for (const [key, arr] of [["top", map.top], ["bottom", map.bot]]) {
+    const p = ringPlane(map, arr, key === "top" ? 1 : -1);
+    let s = 0, n = 0;
+    if (p) {
+      for (let z = 0; z < map.H; z++) {
+        for (let x = 0; x < map.W; x++) {
+          const k = z * map.W + x;
+          if (map.ring[k] || !Number.isFinite(arr[k])) { continue; }
+          s += Math.abs(arr[k] - planeAt(p, map, x, z)); n++;
+        }
+      }
+    }
+    out[key] = n ? s / n : 0;
+  }
+  return out;
+}
+
+// 顶面开口：比外圈平面低 depth 以上的格子里最大的一块，返回它的范围和外圈平面
+export function topOpening(map, depth = 1.5) {
+  const p = ringPlane(map, map.top, 1);
+  if (!p) { return null; }
+  const low = new Uint8Array(map.W * map.H);
+  for (let z = 0; z < map.H; z++) { for (let x = 0; x < map.W; x++) { const k = z * map.W + x; if (!map.ring[k] && Number.isFinite(map.top[k]) && map.top[k] < planeAt(p, map, x, z) - depth) { low[k] = 1; } } }
+  const seen = new Uint8Array(map.W * map.H);
+  let best = null;
+  for (let s = 0; s < low.length; s++) {
+    if (!low[s] || seen[s]) { continue; }
+    const st = [s]; seen[s] = 1;
+    let n = 0, gx0 = 1e9, gx1 = -1, gz0 = 1e9, gz1 = -1;
+    while (st.length) {
+      const k = st.pop(), x = k % map.W, z = (k - x) / map.W;
+      n++; if (x < gx0) { gx0 = x; } if (x > gx1) { gx1 = x; } if (z < gz0) { gz0 = z; } if (z > gz1) { gz1 = z; }
+      for (const q of [x > 0 ? k - 1 : -1, x < map.W - 1 ? k + 1 : -1, z > 0 ? k - map.W : -1, z < map.H - 1 ? k + map.W : -1]) { if (q >= 0 && low[q] && !seen[q]) { seen[q] = 1; st.push(q); } }
+    }
+    if (!best || n > best.n) { best = { n, gx0, gx1, gz0, gz1 }; }
+  }
+  if (!best) { return null; }
+  const w = (best.gx1 - best.gx0 + 1) * map.cell, d = (best.gz1 - best.gz0 + 1) * map.cell;
+  const cx = map.x0 + ((best.gx0 + best.gx1 + 1) / 2) * map.cell, cz = map.z0 + ((best.gz0 + best.gz1 + 1) / 2) * map.cell;
+  // 开口要占整机俯视面积的一大半才算（避免把铭牌凹槽、USB 口当成开口）
+  if (best.n < 0.35 * map.W * map.H) { return null; }
+  return { cx, cz, w, d, rim: p.a * cx + p.c * cz + p.b, slopeZ: p.c };
+}
+
+// 整机厚度（顶面 - 底面）在前后两条边上的平均值，厚的一侧是后面；返回 +1 表示后面在 -Z（不用翻），-1 表示在 +Z
+export function backSign(map) {
+  const rows = Math.max(2, Math.round(map.H * 0.12));
+  const avg = (z0, z1) => { let s = 0, n = 0; for (let z = z0; z < z1; z++) { for (let x = 0; x < map.W; x++) { const k = z * map.W + x; if (Number.isFinite(map.top[k]) && Number.isFinite(map.bot[k])) { s += map.top[k] - map.bot[k]; n++; } } } return n ? s / n : 0; };
+  const minZ = avg(0, rows), maxZ = avg(map.H - rows, map.H);
+  if (Math.abs(minZ - maxZ) < 1.5) { return 0; }
+  return minZ > maxZ ? 1 : -1;
 }

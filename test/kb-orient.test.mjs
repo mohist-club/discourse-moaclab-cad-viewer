@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
-import { supportAreas, collectTriangles, uprightFrame } from "../src/kb-render/orient.js";
+import { backSign, collectTriangles, faceRelief, surfaceMaps, topOpening, uprightFrame } from "../src/kb-render/orient.js";
 
 // 简化的键盘：整块底壳、边框上壳、带 61 个轴孔的定位板，长 300、深 110、高 30
 function keyboard() {
@@ -37,7 +37,26 @@ for (const [name, q] of Object.entries({ upright: E(0, 0, 0), standing: E(-90, 0
   });
 }
 
-test("supportAreas sees the solid bottom as larger than the framed top", () => {
-  const s = supportAreas(collectTriangles(keyboard()), 3);
-  assert.ok(s.down > s.up * 1.4, JSON.stringify(s));
+test("faceRelief: the framed, recessed top deviates more than the closed bottom", () => {
+  const r = faceRelief(surfaceMaps(collectTriangles(keyboard())));
+  assert.ok(r.top > r.bottom * 1.5 + 0.3, JSON.stringify(r));
+  const flipped = faceRelief(surfaceMaps(collectTriangles(rotated(keyboard(), E(180, 0, 0)))));
+  assert.ok(flipped.bottom > flipped.top * 1.5 + 0.3, JSON.stringify(flipped));
+});
+
+test("topOpening finds the key area inside the frame", () => {
+  const o = topOpening(surfaceMaps(collectTriangles(keyboard())));
+  assert.ok(o, "no opening");
+  assert.ok(Math.abs(o.w - 289) < 6 && Math.abs(o.d - 99) < 6, JSON.stringify(o));
+  assert.ok(Math.abs(o.cx) < 2 && Math.abs(o.cz) < 2);
+  assert.ok(Math.abs(o.rim - 30) < 0.5, `rim ${o.rim}`);
+});
+
+test("backSign: the thicker edge of a wedge case is the back", () => {
+  const wedge = keyboard().map((p) => ({ geometry: p.geometry.clone(), matrixWorld: p.matrixWorld }));
+  // 把底壳改成楔形：后侧（-Z）厚、前侧薄
+  const pos = wedge[0].geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) { if (pos.getY(i) < 1 && pos.getZ(i) < 0) { pos.setY(i, -10); } }
+  assert.equal(backSign(surfaceMaps(collectTriangles(wedge))), 1);
+  assert.equal(backSign(surfaceMaps(collectTriangles(rotated(wedge, E(0, 180, 0))))), -1);
 });
