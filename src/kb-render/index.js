@@ -370,6 +370,24 @@ function bottomFromOpening(size,open,map){const res=[];
   const note=res.map(r=>`${BOTTOM_N[r.bottom]} ${(r.fit*100).toFixed(0)}%`).join('、');
   const tied=res.filter(r=>res[0].fit-r.fit<.02);if(tied.length>1){const ord=k=>BOTTOMS.findIndex(b=>b[0]===k),pick=[...tied].sort((a,b)=>ord(a.bottom)-ord(b.bottom))[0];return{bottom:pick.bottom,note:`吻合度 ${note}；${tied.map(r=>BOTTOM_N[r.bottom]).join(' / ')} 在开口里外形一样（区别只在键帽长度），先用 ${BOTTOM_N[pick.bottom]}`};}
   return{bottom:res[0].bottom,note:'吻合度 '+note};}
+// 有轴孔时的底排核对：多配列定位板的合并大孔、门牙穿过定位板的缺口会被当成轴孔，WKL 被认成 WK。
+// 所以对轴孔得分接近的几种底排，再从上往下看一遍（所有零件的俯视高度图，转到定位板平放的坐标）：
+// 键位中心应该能透过轴孔看到下面（比板面低），空位（门牙、实心板）应该和板面齐平或更高。
+function bottomFromPlate(m,scan,tilt,plates){const alts=[];
+  for(const [bt] of BOTTOMS){if(bt==='hhkb'&&m.size!=='60')continue;const T=tmplCenters(layoutRows(m.size,bt));const a=matchLayout(scan.holes,[{size:m.size,bottom:bt,T}],true);a.T=T;a.bottom=bt;a.size=m.size;alts.push(a);}
+  const best=Math.min(...alts.map(a=>a.score)),near=alts.filter(a=>a.score<=best+4);if(near.length<2)return null;
+  const R=new THREE.Matrix4().makeRotationX(-tilt*Math.PI/180),rot=t=>{const v=new THREE.Vector3();for(let i=0;i<t.verts.length;i+=3){v.set(t.verts[i],t.verts[i+1],t.verts[i+2]).applyMatrix4(R);t.verts[i]=v.x;t.verts[i+1]=v.y;t.verts[i+2]=v.z;}return t;};
+  const all=surfaceMaps(rot(collectTriangles(visMeshes())),220);if(!all)return null;
+  // 板面高度：定位板自身俯视的中位数
+  const pm=surfaceMaps(rot(collectTriangles(plates.map(p=>p.mesh))),220);const ys=[];if(pm)for(const y of pm.top)if(Number.isFinite(y))ys.push(y);if(!ys.length)return null;ys.sort((a,b)=>a-b);const plateTop=ys[ys.length>>1];
+  const low=new Uint8Array(all.W*all.H);for(let k=0;k<low.length;k++)low[k]=all.top[k]<plateTop-.8?1:0;
+  const res=near.map(a=>{const pts=a.T.map(([x,z],i)=>[x+a.tx+(a.offs?.[i]?.[0]||0),z+a.tz+(a.offs?.[i]?.[1]||0)]);
+    const zb=Math.max(...a.T.map(([,z])=>z)),row=pts.filter((p,i)=>Math.abs(a.T[i][1]-zb)<1);
+    const xs=pts.map(p=>p[0]),zr=row[0][1];const region=[Math.min(...xs)-U/2,zr-U/2+2,Math.max(...xs)+U/2,zr+U/2-2];
+    const rects=row.map(([x,z])=>[x-5,z-5,x+5,z+5]);return{a,fit:layoutFit(all,low,rects,region,1)};});
+  res.sort((p,q)=>q.fit-p.fit||p.a.score-q.a.score);
+  const top=res[0];if(res.length>1&&top.fit-res[1].fit<.02&&top.a.score>best)return null;
+  return{m:top.a,note:res.map(r=>`${BOTTOM_N[r.a.bottom]} ${(r.fit*100).toFixed(0)}%`).join('、')};}
 const CAP_ABOVE=6;
 // 没有定位板时：常见外壳的定位板面比边框低 5–8 mm，键帽底面在板面上方 6 mm，约比边框低 1 mm
 const CAP_BELOW_RIM=1;
@@ -383,13 +401,14 @@ function fitCaps(auto){model.updateMatrixWorld(true);if(auto&&S.custom)S.custom=
     const cands=auto?null:[S.custom?{size:'',bottom:'',T:keyCenters(parseKLEText(S.layout))}:{size:S.size,bottom:S.bottom,T:tmplCenters(layoutRows(S.size,S.bottom))}];
     let m=matchLayout(scan.holes,cands,!auto); // 手动选配列时不翻转图纸，前后方向在识别时已定
     if(m.flip){S.flip=!S.flip;normalize();model.updateMatrixWorld(true);({tilt,scan}=flatScan(src.g));m=matchLayout(scan.holes,cands);}
+    let btNote='';if(auto&&m.size){const r=bottomFromPlate(m,scan,tilt,src.g);if(r){m=r.m;btNote=r.note;}}
     if(auto)setLayout(m.size,m.bottom);
     keyOffsets(m.offs);
     const f=scan.fit,P=new THREE.Vector3(m.tx,f.a*m.tz+f.b+f.top+CAP_ABOVE,m.tz).applyAxisAngle(new THREE.Vector3(1,0,0),tilt*Math.PI/180);
     S.align={x:+P.x.toFixed(2),y:+P.y.toFixed(2),z:+P.z.toFixed(2),tilt:+tilt.toFixed(2)};
     const miss=m.n-m.cov,extra=scan.holes.length-m.hit,name=S.custom?'自定义 KLE 配列':layoutName(m.size||S.size,m.bottom||S.bottom);
     const stat=`找到 ${scan.holes.length} 个轴孔，对上 ${m.cov}/${m.n} 个键位，平均偏差 ${m.err.toFixed(1)} mm`;
-    S.detect=(auto?`按轴孔识别为 ${name}：${stat}`:`已选择 ${name}，按轴孔对位：${stat}`)+(miss||extra?`（模板里 ${miss} 个键位没有孔，${extra} 个孔不在模板里${m.cov<m.n*.7?'，这个配列和轴孔对不上，可能选错了':'，可能是多配列定位板'}）`:'')+(S.flip?'。图纸前后方向已自动翻转。':'。');
+    S.detect=(auto?`按轴孔识别为 ${name}：${stat}`:`已选择 ${name}，按轴孔对位：${stat}`)+(miss||extra?`（模板里 ${miss} 个键位没有孔，${extra} 个孔不在模板里${m.cov<m.n*.7?'，这个配列和轴孔对不上，可能选错了':'，可能是多配列定位板'}）`:'')+(S.flip?'。图纸前后方向已自动翻转。':'。')+(btNote?`底排按俯视形状核对为 ${BOTTOM_N[m.bottom]}（${btNote}）。`:'');
     $('alignNote').textContent=`键帽中心对准「${src.g.map(p=>p.name).join('、')}」的轴孔，倾角 ${tilt.toFixed(1)}°，键帽底面在板面上方 ${CAP_ABOVE} mm。`;}
   else{keyOffsets(null);const vis=S.parts.filter(p=>p.mesh.visible&&p.role!=='hide');const pl=vis.filter(p=>p.role==='plate');
     // 没有轴孔、也没标定位板时，键帽放进外壳顶部的开口：开口中心对位，键帽底面比边框顶面低 CAP_BELOW_RIM，倾角跟边框
