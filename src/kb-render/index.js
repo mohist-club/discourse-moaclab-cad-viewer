@@ -14,6 +14,7 @@ import SAMPLE_KB from "./sample-kb.json";
 import RAL_DATA from "./ral-classic.json";
 // GMK 套装配色：zekth/keyset-catalog（MIT，Copyright (c) 2019 Vincent LE GOFF）转换而来，颜色是社区取的近似值
 import GMK_CAT from "./gmk-catalog.json";
+import GMK_MX from "./gmk-matrix.json";
 import { meshesToGlb } from "../../javascripts/discourse/lib/cad-glb-export.js";
 import { backSign, collectTriangles, faceRelief, layoutFit, surfaceMaps, topOpening, uprightFrame } from "./orient.js";
 
@@ -57,7 +58,8 @@ const ROLE_N=Object.fromEntries(ROLES);
 const DEF_ROLE={top:{mat:'al63',fin:'anoB',col:'ASV101',code:''},bot:{mat:'al63',fin:'anoB',col:'ASV101',code:''},wt:{mat:'brass',fin:'pol',col:'',code:''},plate:{mat:'al63',fin:'anoB',col:'ABK010',code:''}};
 // ---------- 键帽套装 ----------
 const CODE_KEYS=[['baseBg','字母键底色'],['baseLeg','字母键字色'],['modBg','修饰键底色'],['modLeg','修饰键字色'],['accBg','点缀键底色'],['accLeg','点缀键字色']];
-const CAT_CAPS=GMK_CAT.sets;
+// 社区套装：keyset-catalog（近似色）+ Matrix 键帽资料（按 Color Codes 色号换算），按名字排序
+const CAT_CAPS=GMK_CAT.sets.concat(GMK_MX.sets).sort((a,b)=>a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
 const BUILTIN_CAPS=[
   {type:'moaclab-keycaps',version:1,name:'GMK Rudy R2（Standard Base）',profile:'cherry',colors:{baseBg:'CP',baseLeg:'RAL 5003',modBg:'RAL 5003',modLeg:'CP',accBg:'RAL 1002',accLeg:'RAL 5003'},accent:'',alpha:'F1, F2, F3, F4, F9, F10, F11, F12, \\',legend:'gmk'},
   {type:'moaclab-keycaps',version:1,name:'GMK Rudy R2（金色 Esc、Enter、方向键）',profile:'cherry',colors:{baseBg:'CP',baseLeg:'RAL 5003',modBg:'RAL 5003',modLeg:'CP',accBg:'RAL 1002',accLeg:'RAL 5003'},accent:'Esc, Enter, ←, ↑, →, ↓',alpha:'F1, F2, F3, F4, F9, F10, F11, F12, \\',legend:'gmk'},
@@ -541,7 +543,7 @@ $('svName').addEventListener('keydown',e=>{if(e.key==='Enter')saveCombo();});
 const PICKS=['kb','cap','scene','case'];
 $('openOut').onclick=()=>openSheet(S.sheet==='out'?null:'out');
 $('sheetX').onclick=()=>openSheet(null);
-const SHEET_T={kb:['键盘图纸','选一块键盘，或上传自己的图纸'],layout:['配列','大小和底排，默认按图纸轴孔自动识别'],cap:['键帽',`GMK 套装 ${BUILTIN_CAPS.length-1+CAT_CAPS.length} 套，可搜索；标「近似」的是社区取色`],scene:['场景','模拟真实拍摄的桌面和背景'],case:['外壳','整块外壳换成阳极色；「图纸原色」回到图纸里的材质'],out:['导出渲染图','按当前角度出图']};
+const SHEET_T={kb:['键盘图纸','选一块键盘，或上传自己的图纸'],layout:['配列','大小和底排，默认按图纸轴孔自动识别'],cap:['键帽',`GMK 套装 ${BUILTIN_CAPS.length-1+CAT_CAPS.length} 套，可搜索；标「色号」的按 Matrix 资料的色号换算，「近似」的是社区取色`],scene:['场景','模拟真实拍摄的桌面和背景'],case:['外壳','整块外壳换成阳极色；「图纸原色」回到图纸里的材质'],out:['导出渲染图','按当前角度出图']};
 function openSheet(k){S.sheet=k;if(k==='save')prepSave();if(!k&&selBox.visible){selBox.visible=false;S.sel=-1;}renderUI();if(k)setTimeout(()=>{const f=root.querySelector('#mlkr-pane-'+k+' .card.on, #mlkr-pane-'+k+' button, #mlkr-pane-'+k+' input');f&&f.focus({preventScroll:true});},0);}
 const VIEW_N=[['iso','等轴'],['front','正面'],['top','顶面'],['side','侧面'],['back','背面'],['under','底面']];
 function capHex(caps){const o={};for(const [k] of CODE_KEYS){const r=resolveCode(caps.colors[k]);o[k]=r?r.hex:'#cccccc';}return o;}
@@ -556,7 +558,7 @@ function renderBar(){$('vKb').textContent=S.sample?'示例 '+SAMPLE_NAME:S.fileN
 function renderScenes(){$('scenes').innerHTML=SCENES.map(([k,n,c])=>`<button type="button" class="card${k===S.scene?' on':''}" data-k="${k}"><span class="ci" style="background-image:url(${sceneThumb(k)})"></span><b>${n}</b><span class="sub">${c.d}</span></button>`).join('');}
 $('scenes').onclick=e=>{const b=e.target.closest('.card');if(b){S.scene=b.dataset.k;setScene();renderUI();}};
 function renderCapGrid(){const q=S.capQ.trim().toLowerCase();const all=capLib();
-  $('capGrid').innerHTML=(q?'':`<button type="button" class="card${S.capsOn?'':' on'}" data-i="none"><span class="ci">无</span><b>不装键帽</b><span class="sub">只看外壳和定位板</span></button>`)+all.map((p,i)=>[p,i]).filter(([p])=>!q||p.name.toLowerCase().includes(q)).map(([p,i])=>{const c=capHex(p);return`<button type="button" class="card${S.capsOn&&p.name===S.caps.name?' on':''}" data-i="${i}"><span class="ci" data-ct="${i}" style="background:linear-gradient(160deg,#f3f2ee,#e3e1dc) center/cover no-repeat">${BUILTIN_CAPS.some(b=>b.name===p.name)?'':CAT_CAPS.some(b=>b.name===p.name)?'<em class="ap" title="社区按渲染图取的近似色，不是 GMK 官方色号">近似</em>':'<em>我的</em>'}</span><b>${esc(p.name)}</b><span class="sub">${esc(p.designer?'设计：'+p.designer:[p.colors.baseBg,p.colors.modBg].filter(Boolean).join(' / '))}</span></button>`;}).join('')||'<span class="sub">没有找到这个名字的套装。</span>';fillCapThumbs();}
+  $('capGrid').innerHTML=(q?'':`<button type="button" class="card${S.capsOn?'':' on'}" data-i="none"><span class="ci">无</span><b>不装键帽</b><span class="sub">只看外壳和定位板</span></button>`)+all.map((p,i)=>[p,i]).filter(([p])=>!q||p.name.toLowerCase().includes(q)).map(([p,i])=>{const c=capHex(p);return`<button type="button" class="card${S.capsOn&&p.name===S.caps.name?' on':''}" data-i="${i}"><span class="ci" data-ct="${i}" style="background:linear-gradient(160deg,#f3f2ee,#e3e1dc) center/cover no-repeat">${BUILTIN_CAPS.some(b=>b.name===p.name)?'':p.source==='matrix'?'<em title="按 Matrix 键帽资料的色号换算">色号</em>':CAT_CAPS.some(b=>b.name===p.name)?'<em class="ap" title="社区按渲染图取的近似色，不是 GMK 官方色号">近似</em>':'<em>我的</em>'}</span><b>${esc(p.name)}</b><span class="sub">${esc(p.designer?'设计：'+p.designer:[p.colors.baseBg,p.colors.modBg].filter(Boolean).join(' / '))}</span></button>`;}).join('')||'<span class="sub">没有找到这个名字的套装。</span>';fillCapThumbs();}
 // 缩略图逐个渲染，不卡住面板打开
 let ctJob=0;function fillCapThumbs(){const job=++ctJob,lib=capLib(),els=[...root.querySelectorAll('#mlkr-capGrid [data-ct]')];
   const step=()=>{if(job!==ctJob)return;const t0=performance.now();while(els.length&&performance.now()-t0<24){const el=els.shift(),p=lib[+el.dataset.ct];if(p)el.style.backgroundImage=`url(${capThumb(p)})`;}if(els.length)setTimeout(step,0);};step();}
