@@ -35,10 +35,21 @@ export default function installKbRender({ themeSettings, assetBase, t }) {
     document.body.classList.remove(BODY_CLASS);
   }
 
+  // 和资源页（cad-resources.js）同样的挂法：放在插件图纸列表前面、只藏那个列表，
+  // 不再藏 #main-outlet 里的其他东西，客户端标签栏这类主题挂件照常显示
+  function place(library, outlet) {
+    if (library) {
+      if (host.nextElementSibling !== library) { library.before(host); }
+    } else if (host.parentElement !== outlet) {
+      outlet.append(host);
+    }
+  }
+
   function mount() {
-    if (host?.isConnected) { return; }
-    if (host) { unmount(); }
+    const library = document.querySelector(".moaclab-cad-library");
     const outlet = document.querySelector("#main-outlet");
+    if (host?.isConnected) { if (outlet) { place(library, outlet); } return; }
+    if (host) { unmount(); }
     if (!outlet) { return; }
     document.body.classList.add(BODY_CLASS);
     host = document.createElement("div");
@@ -47,7 +58,7 @@ export default function installKbRender({ themeSettings, assetBase, t }) {
     status.className = "mlcv-kb-render__status";
     status.textContent = t("kbRenderLoading", "Loading the keyboard renderer…");
     host.append(status);
-    outlet.prepend(host);
+    place(library, outlet);
     const mine = host;
     const assets = formatAssets(themeSettings, {});
     const url = themeSettings?.theme_uploads_local?.kb_render || themeSettings?.theme_uploads?.kb_render;
