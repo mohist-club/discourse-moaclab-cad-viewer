@@ -71,7 +71,7 @@ const BOTTOMS=[['wk','WK'],['wkl','WKL'],['wk7','WK 7u'],['hhkb','HHKB']];
 const SIZE_N=Object.fromEntries(SIZES),BOTTOM_N=Object.fromEntries(BOTTOMS);
 function bottom60(b){return b==='wk'?[K(1.25,'Ctrl'),K(1.25,'Win'),K(1.25,'Alt'),K(6.25,''),K(1.25,'Alt'),K(1.25,'Win'),K(1.25,'Menu'),K(1.25,'Ctrl')]
   :b==='wkl'?[K(1.5,'Ctrl'),{x:1},K(1.5,'Alt'),K(7,''),K(1.5,'Alt'),{x:1},K(1.5,'Ctrl')]
-  :b==='hhkb'?[{x:1.5},'Win',K(1.5,'Alt'),K(6,''),K(1.5,'Alt'),'Win']
+  :b==='hhkb'?[{x:1.5},'Win',K(1.5,'Alt'),K(7,''),K(1.5,'Alt'),'Win']
   :[K(1.5,'Ctrl'),'Win',K(1.5,'Alt'),K(7,''),K(1.5,'Alt'),'Fn',K(1.5,'Ctrl')];}
 function bottom65(b){return b==='wk'?[K(1.25,'Ctrl'),K(1.25,'Win'),K(1.25,'Alt'),K(6.25,''),'Alt','Fn','Ctrl','←','↓','→']
   :b==='wkl'?[K(1.5,'Ctrl'),{x:1},K(1.5,'Alt'),K(7,''),K(1.5,'Alt'),{x:.5},'←','↓','→']
