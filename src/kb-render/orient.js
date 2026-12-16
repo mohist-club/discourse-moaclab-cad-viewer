@@ -278,31 +278,70 @@ export function faceRelief(map) {
   return out;
 }
 
-// 顶面开口：比外圈平面低 depth 以上的格子里最大的一块，返回它的范围和外圈平面
+// 顶面开口：比外圈平面低 depth 以上的格子。分体外壳（F 行、主键区、方向键各开一个窗）会分成好几块，
+// 所以不只取最大的一块，而是把所有够一个键大小的块合起来；铭牌凹槽、USB 口这类小凹坑不算。
+// 铭牌、旋钮座这类浅凹槽也不算键位：键位开口要比最深那块开口深度的一半还深。
+// 返回合起来的范围（cx/cz/w/d）、外圈平面和键位格子 low。
 export function topOpening(map, depth = 1.5) {
   const p = ringPlane(map, map.top, 1);
   if (!p) { return null; }
-  const low = new Uint8Array(map.W * map.H);
-  for (let z = 0; z < map.H; z++) { for (let x = 0; x < map.W; x++) { const k = z * map.W + x; if (!map.ring[k] && Number.isFinite(map.top[k]) && map.top[k] < planeAt(p, map, x, z) - depth) { low[k] = 1; } } }
-  const seen = new Uint8Array(map.W * map.H);
-  let best = null;
-  for (let s = 0; s < low.length; s++) {
-    if (!low[s] || seen[s]) { continue; }
-    const st = [s]; seen[s] = 1;
-    let n = 0, gx0 = 1e9, gx1 = -1, gz0 = 1e9, gz1 = -1;
-    while (st.length) {
-      const k = st.pop(), x = k % map.W, z = (k - x) / map.W;
-      n++; if (x < gx0) { gx0 = x; } if (x > gx1) { gx1 = x; } if (z < gz0) { gz0 = z; } if (z > gz1) { gz1 = z; }
-      for (const q of [x > 0 ? k - 1 : -1, x < map.W - 1 ? k + 1 : -1, z > 0 ? k - map.W : -1, z < map.H - 1 ? k + map.W : -1]) { if (q >= 0 && low[q] && !seen[q]) { seen[q] = 1; st.push(q); } }
+  const N = map.W * map.H, dep = new Float32Array(N), low = new Uint8Array(N);
+  for (let z = 0; z < map.H; z++) { for (let x = 0; x < map.W; x++) { const k = z * map.W + x; if (!map.ring[k] && Number.isFinite(map.top[k])) { dep[k] = planeAt(p, map, x, z) - map.top[k]; if (dep[k] > depth) { low[k] = 1; } } } }
+  const comps = (mask) => {
+    const seen = new Uint8Array(N), out = [];
+    for (let s = 0; s < N; s++) {
+      if (!mask[s] || seen[s]) { continue; }
+      const st = [s], cells = []; seen[s] = 1;
+      while (st.length) {
+        const k = st.pop(), x = k % map.W, z = (k - x) / map.W; cells.push(k);
+        for (const q of [x > 0 ? k - 1 : -1, x < map.W - 1 ? k + 1 : -1, z > 0 ? k - map.W : -1, z < map.H - 1 ? k + map.W : -1]) { if (q >= 0 && mask[q] && !seen[q]) { seen[q] = 1; st.push(q); } }
+      }
+      out.push(cells);
     }
-    if (!best || n > best.n) { best = { n, gx0, gx1, gz0, gz1 }; }
+    return out;
+  };
+  // 最大那块的深度中位数当作键位开口深度，浅于一半的格子不算
+  const first = comps(low).sort((a, b) => b.length - a.length);
+  if (!first.length) { return null; }
+  const ds = first[0].map((k) => dep[k]).sort((a, b) => a - b), deep = Math.max(depth, ds[ds.length >> 1] * 0.5);
+  for (let k = 0; k < N; k++) { if (low[k] && dep[k] <= deep) { low[k] = 0; } }
+  const minCells = (15 * 15) / (map.cell * map.cell); // 至少一个键大小
+  const keep = new Uint8Array(N);
+  let n = 0, gx0 = 1e9, gx1 = -1, gz0 = 1e9, gz1 = -1;
+  for (const cells of comps(low)) {
+    if (cells.length < minCells) { continue; }
+    for (const k of cells) { keep[k] = 1; n++; const x = k % map.W, z = (k - x) / map.W; if (x < gx0) { gx0 = x; } if (x > gx1) { gx1 = x; } if (z < gz0) { gz0 = z; } if (z > gz1) { gz1 = z; } }
   }
-  if (!best) { return null; }
-  const w = (best.gx1 - best.gx0 + 1) * map.cell, d = (best.gz1 - best.gz0 + 1) * map.cell;
-  const cx = map.x0 + ((best.gx0 + best.gx1 + 1) / 2) * map.cell, cz = map.z0 + ((best.gz0 + best.gz1 + 1) / 2) * map.cell;
-  // 开口要占整机俯视面积的一大半才算（避免把铭牌凹槽、USB 口当成开口）
-  if (best.n < 0.35 * map.W * map.H) { return null; }
-  return { cx, cz, w, d, rim: p.a * cx + p.c * cz + p.b, slopeZ: p.c, low };
+  if (!n) { return null; }
+  const w = (gx1 - gx0 + 1) * map.cell, d = (gz1 - gz0 + 1) * map.cell;
+  // 开口合起来要占整机俯视面积的相当一部分才算
+  if (n < 0.3 * N) { return null; }
+  const cx = map.x0 + ((gx0 + gx1 + 1) / 2) * map.cell, cz = map.z0 + ((gz0 + gz1 + 1) / 2) * map.cell;
+  return { cx, cz, w, d, rim: p.a * cx + p.c * cz + p.b, slopeZ: p.c, low: keep };
+}
+
+// 键位矩形（世界坐标 [x0,z0,x1,z1]）和开口格子的吻合分：键位里是开口 +1、是实心 −1（键帽压在外壳上），
+// 开口里没有键位覆盖的格子 −1（漏了键）。键位之间的缝（矩形外扩 shrink 以内）不计。用积分图，一次 O(键数)。
+export function openingScorer(map, low) {
+  const W = map.W, H = map.H, I = new Int32Array((W + 1) * (H + 1));
+  let total = 0;
+  for (let z = 0; z < H; z++) { let row = 0; for (let x = 0; x < W; x++) { row += low[z * W + x]; I[(z + 1) * (W + 1) + x + 1] = I[z * (W + 1) + x + 1] + row; } total += row; }
+  const idx = (v, o, n) => Math.min(n, Math.max(0, Math.round((v - o) / map.cell)));
+  const sum = (r) => { const a = idx(r[0], map.x0, W), b = idx(r[2], map.x0, W), c = idx(r[1], map.z0, H), d = idx(r[3], map.z0, H); return b > a && d > c ? I[d * (W + 1) + b] - I[c * (W + 1) + b] - I[d * (W + 1) + a] + I[c * (W + 1) + a] : 0; };
+  const cellA = map.cell * map.cell;
+  return {
+    total,
+    // 每个键位里开口格子的比例
+    frac(r, shrink = 1.2) { const q = [r[0] + shrink, r[1] + shrink, r[2] - shrink, r[3] - shrink], a = Math.max(0, q[2] - q[0]) * Math.max(0, q[3] - q[1]) / cellA; return a ? sum(q) / a : 0; },
+    score(rects, shrink = 1.2) {
+      let s = 0, cov = 0;
+      for (const r of rects) {
+        const q = [r[0] + shrink, r[1] + shrink, r[2] - shrink, r[3] - shrink], a = Math.max(0, q[2] - q[0]) * Math.max(0, q[3] - q[1]) / cellA, l = sum(q);
+        s += 2 * l - a; cov += sum([r[0] - shrink, r[1] - shrink, r[2] + shrink, r[3] + shrink]);
+      }
+      return (s - Math.max(0, total - cov)) / (total || 1);
+    },
+  };
 }
 
 // 整机厚度（顶面 - 底面）在前后两条边上的平均值，厚的一侧是后面；返回 +1 表示后面在 -Z（不用翻），-1 表示在 +Z

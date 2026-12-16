@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
-import { backSign, collectTriangles, faceRelief, surfaceMaps, topOpening, uprightFrame } from "../src/kb-render/orient.js";
+import { backSign, collectTriangles, faceRelief, openingScorer, surfaceMaps, topOpening, uprightFrame } from "../src/kb-render/orient.js";
 
 // 简化的键盘：整块底壳、边框上壳、带 61 个轴孔的定位板，长 300、深 110、高 30
 function keyboard() {
@@ -59,4 +59,13 @@ test("backSign: the thicker edge of a wedge case is the back", () => {
   for (let i = 0; i < pos.count; i++) { if (pos.getY(i) < 1 && pos.getZ(i) < 0) { pos.setY(i, -10); } }
   assert.equal(backSign(surfaceMaps(collectTriangles(wedge))), 1);
   assert.equal(backSign(surfaceMaps(collectTriangles(rotated(wedge, E(0, 180, 0))))), -1);
+});
+
+test("openingScorer: keys on the opening score higher than keys shifted onto the frame", () => {
+  const map = surfaceMaps(collectTriangles(keyboard()));
+  const o = topOpening(map);
+  const sc = openingScorer(map, o.low);
+  const grid = (dx) => { const r = []; for (let z = 0; z < 5; z++) { for (let x = 0; x < 15; x++) { r.push([o.cx - o.w / 2 + x * 19.05 + dx, o.cz - o.d / 2 + z * 19.05, o.cx - o.w / 2 + (x + 1) * 19.05 + dx, o.cz - o.d / 2 + (z + 1) * 19.05]); } } return r; };
+  assert.ok(sc.score(grid(0)) > sc.score(grid(19.05)) + 0.05);
+  assert.ok(sc.frac(grid(0)[20]) > 0.9);
 });
